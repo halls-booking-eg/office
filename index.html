@@ -70,7 +70,7 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,doc,getDoc,collection,onSnapshot,runTransaction,writeBatch,updateDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {initializeFirestore,doc,getDoc,collection,onSnapshot,runTransaction,writeBatch,updateDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /* ====== الصق إعدادات Firebase بتاعتك هنا ====== */
 const firebaseConfig={
@@ -82,7 +82,7 @@ const firebaseConfig={
 const EMAIL_SUFFIX="@halls.app"; // اسم المستخدم + اللاحقة دي = الإيميل في Firebase
 /* =============================================== */
 
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{experimentalForceLongPolling:true,useFetchStreams:false});
 const HALLS=["الأميرة","الأميرة جاردن","نارا","مطعم الفندق"];
 const BUFFETS=["بوفيه مفتوح","بوفيه ملكي","عشاء على الترابيزة","مشروبات وحلويات فقط"];
 const ST={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
@@ -100,12 +100,17 @@ onAuthStateChanged(auth,async u=>{
   if(unsub){unsub();unsub=null}
   if(!u){me=null;$("app").hidden=true;$("login").hidden=false;return}
   try{
-    const s=await getDoc(doc(db,"users",u.uid));
+    let s,last;
+    for(let i=0;i<3;i++){
+      try{s=await getDoc(doc(db,"users",u.uid));last=null;break}
+      catch(er){last=er;if(er&&er.code==="permission-denied")break;await new Promise(r=>setTimeout(r,1500))}
+    }
+    if(last)throw last;
     if(!s.exists())throw 0;
     me=s.data();
   }catch(e){
     const c=e&&e.code||"no-user-doc";
-    $("lerr").innerHTML='<div class="msg er">'+(c==="permission-denied"?"مفيش صلاحية لقراءة بيانات الحساب (Rules).":"الحساب ده مش مفعّل (مفيش مستند للمستخدم). كلّم المدير.")+' <small dir="ltr">('+c+')</small></div>';
+    $("lerr").innerHTML='<div class="msg er">'+(c==="permission-denied"?"مفيش صلاحية لقراءة بيانات الحساب (Rules).":c==="unavailable"?"مش قادر يوصل لقاعدة البيانات. اتأكد من النت وحاول تاني.":"الحساب ده مش مفعّل (مفيش مستند للمستخدم). كلّم المدير.")+' <small dir="ltr">('+c+')</small></div>';
     signOut(auth);return;
   }
   $("login").hidden=true;$("app").hidden=false;$("lerr").innerHTML="";
