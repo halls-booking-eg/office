@@ -104,10 +104,11 @@ onAuthStateChanged(auth,async u=>{
     if(!s.exists())throw 0;
     me=s.data();
   }catch(e){
-    $("lerr").innerHTML='<div class="msg er">الحساب ده مش مفعّل. كلّم المدير.</div>';
+    const c=e&&e.code||"no-user-doc";
+    $("lerr").innerHTML='<div class="msg er">'+(c==="permission-denied"?"مفيش صلاحية لقراءة بيانات الحساب (Rules).":"الحساب ده مش مفعّل (مفيش مستند للمستخدم). كلّم المدير.")+' <small dir="ltr">('+c+')</small></div>';
     signOut(auth);return;
   }
-  $("login").hidden=true;$("app").hidden=false;
+  $("login").hidden=true;$("app").hidden=false;$("lerr").innerHTML="";
   $("hi").textContent="أهلاً "+me.name+(isMgr()?" (مدير)":"");
   $("t2").style.display="";
   $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
@@ -120,11 +121,29 @@ onAuthStateChanged(auth,async u=>{
 
 $("lbtn").onclick=async()=>{
   $("lerr").innerHTML="";
+  const er=m=>$("lerr").innerHTML='<div class="msg er">'+m+'</div>';
+  const un=$("u").value.replace(/\s/g,"").toLowerCase();
+  if(!un||!$("p").value)return er("اكتب اسم المستخدم وكلمة السر.");
+  $("lbtn").disabled=true;er("جاري الدخول...");
   try{
-    await signInWithEmailAndPassword(auth,$("u").value.trim().toLowerCase()+EMAIL_SUFFIX,$("p").value);
+    await signInWithEmailAndPassword(auth,un+EMAIL_SUFFIX,$("p").value);
   }catch(e){
-    $("lerr").innerHTML='<div class="msg er">اسم المستخدم أو كلمة السر غلط.</div>';
+    const c=e&&e.code||String(e);
+    const M={
+      "auth/invalid-credential":"اسم المستخدم أو كلمة السر غلط.",
+      "auth/wrong-password":"كلمة السر غلط.",
+      "auth/user-not-found":"اسم المستخدم ده مش موجود.",
+      "auth/invalid-email":"اسم المستخدم غير صالح (حروف انجليزي وأرقام بس).",
+      "auth/unauthorized-domain":"الدومين ده غير مضاف في إعدادات Firebase (Authorized domains).",
+      "auth/operation-not-allowed":"تسجيل الدخول بالإيميل/الباسورد مش مفعّل في Firebase.",
+      "auth/network-request-failed":"مفيش اتصال بالإنترنت أو الشبكة بتمنع Firebase.",
+      "auth/too-many-requests":"محاولات كتير غلط. استنى شوية وحاول تاني.",
+      "auth/user-disabled":"الحساب ده موقوف.",
+      "auth/invalid-api-key":"مفتاح Firebase غير صحيح."
+    };
+    er((M[c]||"تعذّر الدخول.")+' <small dir="ltr">('+c+')</small>');
   }
+  $("lbtn").disabled=false;
 };
 $("out").onclick=()=>signOut(auth);
 
