@@ -192,6 +192,11 @@ opts($("hall"),HALLS);opts($("buffet"),BUFFETS);
 
 let me=null,all=[],unsub=null,filter="all";
 const isMgr=()=>me&&me.role==="manager";
+const newEdit=b=>b.status!=="deleted"&&b.editedBy&&!b.editSeen;
+const tfmt=ms=>ms?new Date(ms).toLocaleString("ar-EG",{dateStyle:"short",timeStyle:"short"}):"";
+const FL=[["hall","القاعة"],["date","التاريخ"],["guests","الضيوف"],["buffet","البوفيه"],["total","السعر الكلي"],["paid","المدفوع"],["client","العميل"],["phone","التليفون"],["details","التفاصيل"],["reqs","الطلبات"],["member","الكارنيه"],["kg","كيلو التسويات"]];
+const sv=x=>{x=(x==null||x===0||x==="")?"-":String(x);return x.length>40?x.slice(0,40)+"…":x};
+function diffs(o,v){return FL.filter(f=>String(o[f[0]]==null?"":o[f[0]])!==String(v[f[0]]==null?"":v[f[0]])).map(f=>({f:f[1],o:sv(o[f[0]]),n:sv(v[f[0]])}))}
 const slotId=(hall,date)=>"h"+HALLS.indexOf(hall)+"_"+date;
 
 onAuthStateChanged(auth,async u=>{
@@ -252,21 +257,25 @@ $("out").onclick=()=>signOut(auth);
 
 function chips(){
   const c=[["all","الكل"],["pending","بانتظار"],["approved","مثبت"],["rejected","مرفوض"]];
+  if(isMgr()){const n=all.filter(newEdit).length;c.unshift(["edited","🔔 تعديلات جديدة ("+fmt(n)+")"])}
   $("chips").innerHTML=c.map(x=>`<button data-f="${x[0]}" class="${filter===x[0]?"on":""}">${x[1]}</button>`).join("");
 }
 function render(){
   chips();
-  const rows=all.filter(b=>b.status!=="deleted"&&(filter==="all"||b.status===filter)).sort((a,b)=>a.date<b.date?-1:1);
+  const rows=all.filter(b=>b.status!=="deleted"&&(filter==="all"||(filter==="edited"?newEdit(b):b.status===filter))).sort((a,b)=>a.date<b.date?-1:1);
   if(!rows.length){$("cards").innerHTML='<div class="empty">لا توجد حجوزات</div>';return}
   $("cards").innerHTML=rows.map(b=>{
     const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
+    const eb=(isMgr()&&b.editedBy&&!b.editSeen)?`<div class="msg er" style="background:#fff3cd;color:#7a5b00"><b>🔔 معدّل بواسطة ${esc(b.editedBy)} ${tfmt(b.editedAt)}</b>${((b.editLog||[]).slice(-1)[0]||{ch:[]}).ch.map(c=>`<div class="mu">• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}<div class="act"><button style="background:#7a5b00" data-a="seen" data-id="${b.id}">✔ تم الاطلاع</button></div></div>`:"";
+    const hist=(isMgr()&&(b.editLog||[]).length)?`<details class="mu"><summary>سجل التعديلات (${fmt(b.editLog.length)})</summary>${b.editLog.slice().reverse().map(l=>`<div style="margin:4px 0"><b>${esc(l.by)}</b> ${tfmt(l.at)}${l.ch.map(c=>`<div>• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}</div>`).join("")}</details>`:"";
+    const sact=(!isMgr()&&(b.status==="pending"||b.status==="approved"))?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button></div>`:"";
     const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📄 PDF</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
     return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
 <div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
 <div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
 ${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
 <div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
-<div class="mu">سجّله: ${esc(b.by)}</div>${act}${b.status!=="rejected"?mact:""}</div>`;
+<div class="mu">سجّله: ${esc(b.by)}</div>${eb}${hist}${act}${sact}${b.status!=="rejected"?mact:""}</div>`;
   }).join("");
 }
 $("chips").onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;render()}};
@@ -275,6 +284,7 @@ $("cards").onclick=async e=>{
   if(!a)return;
   const b=all.find(x=>x.id===id);
   if(a==="edit"){startEdit(b);return}
+  if(a==="seen"){try{await updateDoc(doc(db,"bookings",id),{editSeen:true})}catch(err){alert("تعذّر التسجيل.")}return}
   if(a==="xpdf"){expReport([b],"حجز: "+b.client,b.hall+" - "+b.date);return}
   if(a==="xxl"){window.__share=true;expCSV([b],"حجز_"+b.client+"_"+b.date);return}
   if(a==="delete"){
@@ -313,7 +323,7 @@ function startEdit(b){
   $("details").value=b.details||"";$("reqs").value=b.reqs||"";$("buffet").value=b.buffet;
   $("guests").value=b.guests||"";$("member").value=b.member||"";$("kg").value=b.kg||"";xset(b.xs);
   manual=!!b.manual||!b.guests;$("total").value=b.total;$("paid").value=b.paid;auto();checkAvail();
-  $("save").textContent="حفظ التعديلات";$("t2").textContent="✎ تعديل حجز";
+  $("save").textContent=isMgr()?"حفظ التعديلات":"حفظ التعديلات (المدير هيتنبه)";$("t2").textContent="✎ تعديل حجز";
   tab(2);window.scrollTo(0,0);
 }
 $("t3").onclick=()=>{if(editId)resetForm();tab(3)};
@@ -375,10 +385,16 @@ $("save").onclick=async()=>{
       const id=editId,old=all.find(x=>x.id===id),ref=doc(db,"bookings",id);
       const oldSlot=doc(db,"slots",slotId(old.hall,old.date)),newSlot=doc(db,"slots",slotId(v.hall,v.date));
       const moved=oldSlot.path!==newSlot.path;
+      let ed=null;
+      if(!isMgr()){
+        const ch=diffs(old,v);
+        if(!ch.length){resetForm();tab(1);render();$("save").disabled=false;return}
+        ed={editedBy:me.name,editedAt:Date.now(),editSeen:false,editLog:[...(old.editLog||[]),{by:me.name,at:Date.now(),ch}].slice(-20)};
+      }
       await runTransaction(db,async tx=>{
         if(moved&&(await tx.get(newSlot)).exists())throw "taken";
         if(moved){tx.delete(oldSlot);tx.set(newSlot,{bookingId:id})}
-        tx.update(ref,v);
+        tx.update(ref,ed?{...v,...ed}:v);
       });
       resetForm();tab(1);render();
     }catch(e){
