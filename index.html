@@ -67,7 +67,9 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 <button class="btn" id="xpdf">📄 عرض PDF / طباعة</button>
 </div>
 <div id="form" hidden>
-<label>اسم العميل</label><input id="client">
+<label>اسم المتعاقد</label><input id="client">
+<label>اسم العريس</label><input id="groom">
+<label>اسم العروسة</label><input id="bride">
 <label>رقم التليفون</label><input id="phone" type="tel" inputmode="tel">
 <label>القاعة</label><select id="hall"></select>
 <label>تاريخ الحجز</label><input id="date" type="date">
@@ -94,10 +96,10 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 
 <script>
 (function(){
-const COLS=["التاريخ","القاعة","العميل","التليفون","التفاصيل","الطلبات","البوفيه","الكلي","المدفوع","الباقي","الحالة","سجّله","الخصم (مخصوم من الكلي)","التأمين"];
+const COLS=["التاريخ","القاعة","المتعاقد","التليفون","التفاصيل","الطلبات","البوفيه","الكلي","المدفوع","الباقي","الحالة","سجّله","الخصم (مخصوم من الكلي)","التأمين","العريس","العروسة"];
 const STN={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const row=b=>[b.date,b.hall,b.client,b.phone,b.details||"",b.reqs||"",b.buffet,b.total,b.paid,(b.total-b.paid),STN[b.status]||b.status,b.by,b.disc||0,b.ins||0];
+const row=b=>[b.date,b.hall,b.client,b.phone,b.details||"",b.reqs||"",b.buffet,b.total,b.paid,(b.total-b.paid),STN[b.status]||b.status,b.by,b.disc||0,b.ins||0,b.groom||"",b.bride||""];
 window.expCSV=function(list,name){
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const lines=[COLS.map(q).join(",")];
@@ -116,11 +118,11 @@ window.expReport=function(list,title,sub){
   let body;
   if(list.length===1){
     const b=list[0];
-    body='<table class="d">'+[["العميل",b.client],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",n(b.disc||0)+" جنيه"],["التأمين (داخل الإجمالي)",n(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
+    body='<table class="d">'+[["المتعاقد",b.client],["العريس",b.groom||"-"],["العروسة",b.bride||"-"],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",n(b.disc||0)+" جنيه"],["التأمين (داخل الإجمالي)",n(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
   }else{
-    body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>العميل</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الخصم</th><th>التأمين</th><th>الحالة</th></tr></thead><tbody>'+
-    list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+n(b.disc||0)+"</td><td>"+n(b.ins||0)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
-    '</tbody><tfoot><tr><th colspan=5>الإجمالي ('+n(list.length)+' حجز)</th><th>'+n(T)+'</th><th>'+n(P)+'</th><th>'+n(T-P)+'</th><th></th><th></th><th></th></tr></tfoot></table>';
+    body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>المتعاقد</th><th>العريس / العروسة</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الخصم</th><th>التأمين</th><th>الحالة</th></tr></thead><tbody>'+
+    list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td>"+esc([b.groom,b.bride].filter(Boolean).join(" / ")||"-")+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+n(b.disc||0)+"</td><td>"+n(b.ins||0)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
+    '</tbody><tfoot><tr><th colspan=6>الإجمالي ('+n(list.length)+' حجز)</th><th>'+n(T)+'</th><th>'+n(P)+'</th><th>'+n(T-P)+'</th><th></th><th></th><th></th></tr></tfoot></table>';
   }
   let el=document.getElementById("rep");
   if(!el){el=document.createElement("div");el.id="rep";document.body.appendChild(el)}
@@ -201,7 +203,7 @@ let me=null,all=[],unsub=null,filter="all";
 const isMgr=()=>me&&me.role==="manager";
 const newEdit=b=>b.status!=="deleted"&&b.editedBy&&!b.editSeen;
 const tfmt=ms=>ms?new Date(ms).toLocaleString("ar-EG",{dateStyle:"short",timeStyle:"short"}):"";
-const FL=[["hall","القاعة"],["date","التاريخ"],["guests","الضيوف"],["buffet","البوفيه"],["total","السعر الكلي"],["paid","المدفوع"],["client","العميل"],["phone","التليفون"],["details","التفاصيل"],["reqs","الطلبات"],["member","الكارنيه"],["kg","كيلو التسويات"],["disc","الخصم"],["ins","التأمين"]];
+const FL=[["hall","القاعة"],["date","التاريخ"],["guests","الضيوف"],["buffet","البوفيه"],["total","السعر الكلي"],["paid","المدفوع"],["client","المتعاقد"],["groom","العريس"],["bride","العروسة"],["phone","التليفون"],["details","التفاصيل"],["reqs","الطلبات"],["member","الكارنيه"],["kg","كيلو التسويات"],["disc","الخصم"],["ins","التأمين"]];
 const sv=x=>{x=(x==null||x===0||x==="")?"-":String(x);return x.length>40?x.slice(0,40)+"…":x};
 function diffs(o,v){const xo=o.xs||{},xv=v.xs||{};const xd=window.PRICING.extras.filter(e=>(+xo[e.k]||0)!==(+xv[e.k]||0)).map(e=>({f:e.n.replace(/ \(.*\)/,""),o:sv(xo[e.k]),n:sv(xv[e.k])}));return xd.concat(FL.filter(f=>String(o[f[0]]==null?"":o[f[0]])!==String(v[f[0]]==null?"":v[f[0]])).map(f=>({f:f[1],o:sv(o[f[0]]),n:sv(v[f[0]])})))}
 const slotId=(hall,date)=>"h"+HALLS.indexOf(hall)+"_"+date;
@@ -279,6 +281,7 @@ function render(){
     const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📄 PDF</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
     return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
 <div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
+${(b.groom||b.bride)?`<div class="mu">🤵 ${esc(b.groom||"-")} | 👰 ${esc(b.bride||"-")}</div>`:""}
 <div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
 ${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
 <div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
@@ -319,14 +322,14 @@ function tab(n){
 }
 function resetForm(){
   editId=null;
-  ["client","phone","date","details","reqs","total","paid","guests","member","kg","disc","ins"].forEach(i=>$(i).value="");
+  ["client","groom","bride","phone","date","details","reqs","total","paid","guests","member","kg","disc","ins"].forEach(i=>$(i).value="");
   manual=false;xset({});$("err").innerHTML="";$("avail").innerHTML="";auto();
   $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
   $("t2").textContent="+ حجز جديد";
 }
 function startEdit(b){
   resetForm();editId=b.id;
-  $("client").value=b.client;$("phone").value=b.phone;$("hall").value=b.hall;$("date").value=b.date;
+  $("client").value=b.client;$("groom").value=b.groom||"";$("bride").value=b.bride||"";$("phone").value=b.phone;$("hall").value=b.hall;$("date").value=b.date;
   $("details").value=b.details||"";$("reqs").value=b.reqs||"";$("buffet").value=b.buffet;
   $("guests").value=b.guests||"";$("member").value=b.member||"";$("kg").value=b.kg||"";$("disc").value=b.disc||"";$("ins").value=b.ins||"";xset(b.xs);
   manual=!!b.manual||!b.guests;$("total").value=b.total;$("paid").value=b.paid;auto();checkAvail();
@@ -380,10 +383,10 @@ $("hall").onchange=checkAvail;$("date").onchange=checkAvail;
 $("total").oninput=calc;$("paid").oninput=calc;
 
 $("save").onclick=async()=>{
-  const v={client:$("client").value.trim(),phone:$("phone").value.trim(),hall:$("hall").value,date:$("date").value,
+  const v={client:$("client").value.trim(),groom:$("groom").value.trim(),bride:$("bride").value.trim(),phone:$("phone").value.trim(),hall:$("hall").value,date:$("date").value,
     details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0,guests:+$("guests").value||0,member:$("member").value.trim(),kg:+$("kg").value||0,disc:+$("disc").value||0,ins:+$("ins").value||0,xs:xin(),manual:manual,auto:Math.round(window.priceCalc(pin()).total)};
   const er=m=>$("err").innerHTML='<div class="msg er">'+m+"</div>";
-  if(!v.client||!v.phone||!v.date)return er("اكتب اسم العميل ورقم التليفون والتاريخ.");
+  if(!v.client||!v.phone||!v.date)return er("اكتب اسم المتعاقد ورقم التليفون والتاريخ.");
   if(v.paid>v.total)return er("المدفوع أكبر من السعر الكلي.");
   if(taken(v.hall,v.date))return er("القاعة دي محجوزة في اليوم ده");
   $("save").disabled=true;
