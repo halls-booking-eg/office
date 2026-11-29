@@ -84,7 +84,7 @@ const EMAIL_SUFFIX="@halls.app"; // اسم المستخدم + اللاحقة د�
 
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{experimentalForceLongPolling:true,useFetchStreams:false},"default");
 const HALLS=["الأميرة","الأميرة جاردن","نارا","مطعم الفندق"];
-const BUFFETS=["بوفيه مفتوح","بوفيه ملكي","عشاء على الترابيزة","مشروبات وحلويات فقط"];
+const BUFFETS=["هاي تي ١","هاي تي ٢","اسناكس","سيت منيو ١","سيت منيو ٢","سيت منيو ٣","سيت منيو ٤","اوبن بوفيه"];
 const ST={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
