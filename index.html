@@ -80,6 +80,8 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 <label>رقم كارنيه العضوية (لو عضو)</label><input id="member" inputmode="numeric">
 <label>الإضافات</label><div id="xtr"></div>
 <label>كيلو تسويات لحوم/دواجن (٨٠ جنيه للكيلو)</label><input id="kg" type="number" inputmode="decimal" min="0">
+<label>خصم (جنيه، بيتخصم من الإجمالي بعد كل الحساب)</label><input id="disc" type="number" inputmode="numeric" min="0">
+<label>تأمين (جنيه)</label><input id="ins" type="number" inputmode="numeric" min="0">
 <div class="bd" id="bd"></div>
 <label>السعر الكلي (جنيه) - بيتحسب لوحده، تقدر تعدله بإيدك</label><input id="total" type="number" inputmode="numeric" min="0">
 <button class="btn" id="recalc" type="button" hidden>↻ ارجع للحساب التلقائي</button>
@@ -92,10 +94,10 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 
 <script>
 (function(){
-const COLS=["التاريخ","القاعة","العميل","التليفون","التفاصيل","الطلبات","البوفيه","الكلي","المدفوع","الباقي","الحالة","سجّله"];
+const COLS=["التاريخ","القاعة","العميل","التليفون","التفاصيل","الطلبات","البوفيه","الكلي","المدفوع","الباقي","الحالة","سجّله","الخصم (مخصوم من الكلي)","التأمين"];
 const STN={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const row=b=>[b.date,b.hall,b.client,b.phone,b.details||"",b.reqs||"",b.buffet,b.total,b.paid,(b.total-b.paid),STN[b.status]||b.status,b.by];
+const row=b=>[b.date,b.hall,b.client,b.phone,b.details||"",b.reqs||"",b.buffet,b.total,b.paid,(b.total-b.paid),STN[b.status]||b.status,b.by,b.disc||0,b.ins||0];
 window.expCSV=function(list,name){
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const lines=[COLS.map(q).join(",")];
@@ -114,11 +116,11 @@ window.expReport=function(list,title,sub){
   let body;
   if(list.length===1){
     const b=list[0];
-    body='<table class="d">'+[["العميل",b.client],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
+    body='<table class="d">'+[["العميل",b.client],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",n(b.disc||0)+" جنيه"],["التأمين ("+((window.PRICING&&PRICING.insuranceInTotal)?"داخل الإجمالي":"منفصل، غير محسوب في الإجمالي")+")",n(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
   }else{
-    body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>العميل</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الحالة</th></tr></thead><tbody>'+
-    list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
-    '</tbody><tfoot><tr><th colspan=5>الإجمالي ('+n(list.length)+' حجز)</th><th>'+n(T)+'</th><th>'+n(P)+'</th><th>'+n(T-P)+'</th><th></th></tr></tfoot></table>';
+    body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>العميل</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الخصم</th><th>التأمين</th><th>الحالة</th></tr></thead><tbody>'+
+    list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+n(b.disc||0)+"</td><td>"+n(b.ins||0)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
+    '</tbody><tfoot><tr><th colspan=5>الإجمالي ('+n(list.length)+' حجز)</th><th>'+n(T)+'</th><th>'+n(P)+'</th><th>'+n(T-P)+'</th><th></th><th></th><th></th></tr></tfoot></table>';
   }
   let el=document.getElementById("rep");
   if(!el){el=document.createElement("div");el.id="rep";document.body.appendChild(el)}
@@ -134,9 +136,10 @@ window.expReport=function(list,title,sub){
 window.PRICING={
  halls:{"الأميرة":{base:40000,incl:100,extra:50,min:100,max:320},"الأميرة جاردن":{base:30000,incl:100,extra:100,min:100,max:500},"ماتروشكا":{base:20000,incl:100,extra:100,min:100,max:400},"نارا":{base:20000,incl:100,extra:50,min:50,max:150}},
  hallMemberPct:10,
+ insuranceInTotal:false, /* التأمين: false = سطر منفصل مش داخل الإجمالي، true = يتضاف للإجمالي */
  buffets:{"هاي تي ١":115,"هاي تي ٢":165,"اسناكس":165,"سيت منيو ١":265,"سيت منيو ٢":265,"سيت منيو ٣":315,"سيت منيو ٤":475,"اوبن بوفيه":600},
  servicePct:15, memberMealOff:15, kgPrice:80,
- extras:[{k:"c3",n:"تورتة ٣ دور",p:2300},{k:"c5",n:"تورتة ٥ دور",p:2950},{k:"cf",n:"تورتة شو فاكهة",p:2300},{k:"cs",n:"تورتة شو شموع",p:2000},{k:"ph",n:"مصور فوتوغرافر",p:3000},{k:"wb",n:"ويلكم بورد",p:2000},{k:"zd",n:"زفة دمياطي",p:3000},{k:"zk",n:"زفة دبكة",p:6000},{k:"sb",n:"سويت تجهيز عروسة",p:2500},{k:"gr",n:"غرفة تجهيز",p:2000},{k:"mo",n:"مأذون من الخارج",p:1000},{k:"mm",n:"مأذون من المكتب (اكتب المبلغ)",m:1},{k:"fs",n:"فاير شو ٤ سبارك",p:4000,q:1},{k:"en",n:"رسوم دخول أي بند من الخارج",p:1000,q:1}]
+ extras:[{k:"c3",n:"تورتة ٣ دور",p:2300},{k:"c5",n:"تورتة ٥ دور",p:2950},{k:"cf",n:"تورتة شو فاكهة",p:2300},{k:"cs",n:"تورتة شو شموع",p:2000},{k:"ph",n:"مصور فوتوغرافر",p:3000},{k:"wb",n:"ويلكم بورد",p:2000},{k:"zd",n:"زفة دمياطي",p:3000},{k:"zk",n:"زفة دبكة",p:6000},{k:"sb",n:"سويت تجهيز عروسة",p:2500},{k:"gr",n:"غرفة تجهيز",p:2000},{k:"ht",n:"سويت إقامة بالفندق (٢٠٠٠ لليلة)",p:2000,q:1,ph:"عدد الليالي"},{k:"mo",n:"مأذون من الخارج",p:1000},{k:"mm",n:"مأذون من المكتب (اكتب المبلغ)",m:1},{k:"fs",n:"فاير شو ٤ سبارك",p:4000,q:1},{k:"en",n:"رسوم دخول أي بند من الخارج",p:1000,q:1}]
 };
 /* ترتيب الحساب: القاعة -> خصم العضو على القاعة -> الوجبة (بعد خصم العضو للفرد) -> خدمة على الوجبة بس -> الإضافات (من غير خدمة) -> كيلو التسويات */
 window.priceCalc=function(i){
@@ -162,7 +165,11 @@ window.priceCalc=function(i){
   const q=+(i.ex&&i.ex[e.k])||0;if(q>0)add(e.n,q*e.p,e.q?q:0,e.q?e.p:0);
  });
  const kg=+i.kg||0;if(kg>0)add("تسويات كيلو لحوم/دواجن",R(kg*P.kgPrice),kg,P.kgPrice);
- return {lines:L,total:T,warn:w};
+ const disc=+i.disc||0;
+ if(disc>0){L.push({l:"المجموع قبل الخصم",a:T});const d=Math.min(disc,T);if(disc>T)w.push("الخصم أكبر من المجموع");add("خصم",-d)}
+ const ins=+i.ins||0;
+ if(ins>0&&P.insuranceInTotal)add("تأمين",ins);
+ return {lines:L,total:T,ins:ins,insIn:!!P.insuranceInTotal,warn:w};
 };
 </script>
 <script type="module">
@@ -194,9 +201,9 @@ let me=null,all=[],unsub=null,filter="all";
 const isMgr=()=>me&&me.role==="manager";
 const newEdit=b=>b.status!=="deleted"&&b.editedBy&&!b.editSeen;
 const tfmt=ms=>ms?new Date(ms).toLocaleString("ar-EG",{dateStyle:"short",timeStyle:"short"}):"";
-const FL=[["hall","القاعة"],["date","التاريخ"],["guests","الضيوف"],["buffet","البوفيه"],["total","السعر الكلي"],["paid","المدفوع"],["client","العميل"],["phone","التليفون"],["details","التفاصيل"],["reqs","الطلبات"],["member","الكارنيه"],["kg","كيلو التسويات"]];
+const FL=[["hall","القاعة"],["date","التاريخ"],["guests","الضيوف"],["buffet","البوفيه"],["total","السعر الكلي"],["paid","المدفوع"],["client","العميل"],["phone","التليفون"],["details","التفاصيل"],["reqs","الطلبات"],["member","الكارنيه"],["kg","كيلو التسويات"],["disc","الخصم"],["ins","التأمين"]];
 const sv=x=>{x=(x==null||x===0||x==="")?"-":String(x);return x.length>40?x.slice(0,40)+"…":x};
-function diffs(o,v){return FL.filter(f=>String(o[f[0]]==null?"":o[f[0]])!==String(v[f[0]]==null?"":v[f[0]])).map(f=>({f:f[1],o:sv(o[f[0]]),n:sv(v[f[0]])}))}
+function diffs(o,v){const xo=o.xs||{},xv=v.xs||{};const xd=window.PRICING.extras.filter(e=>(+xo[e.k]||0)!==(+xv[e.k]||0)).map(e=>({f:e.n.replace(/ \(.*\)/,""),o:sv(xo[e.k]),n:sv(xv[e.k])}));return xd.concat(FL.filter(f=>String(o[f[0]]==null?"":o[f[0]])!==String(v[f[0]]==null?"":v[f[0]])).map(f=>({f:f[1],o:sv(o[f[0]]),n:sv(v[f[0]])})))}
 const slotId=(hall,date)=>"h"+HALLS.indexOf(hall)+"_"+date;
 
 onAuthStateChanged(auth,async u=>{
@@ -312,7 +319,7 @@ function tab(n){
 }
 function resetForm(){
   editId=null;
-  ["client","phone","date","details","reqs","total","paid","guests","member","kg"].forEach(i=>$(i).value="");
+  ["client","phone","date","details","reqs","total","paid","guests","member","kg","disc","ins"].forEach(i=>$(i).value="");
   manual=false;xset({});$("err").innerHTML="";$("avail").innerHTML="";auto();
   $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
   $("t2").textContent="+ حجز جديد";
@@ -321,7 +328,7 @@ function startEdit(b){
   resetForm();editId=b.id;
   $("client").value=b.client;$("phone").value=b.phone;$("hall").value=b.hall;$("date").value=b.date;
   $("details").value=b.details||"";$("reqs").value=b.reqs||"";$("buffet").value=b.buffet;
-  $("guests").value=b.guests||"";$("member").value=b.member||"";$("kg").value=b.kg||"";xset(b.xs);
+  $("guests").value=b.guests||"";$("member").value=b.member||"";$("kg").value=b.kg||"";$("disc").value=b.disc||"";$("ins").value=b.ins||"";xset(b.xs);
   manual=!!b.manual||!b.guests;$("total").value=b.total;$("paid").value=b.paid;auto();checkAvail();
   $("save").textContent=isMgr()?"حفظ التعديلات":"حفظ التعديلات (المدير هيتنبه)";$("t2").textContent="✎ تعديل حجز";
   tab(2);window.scrollTo(0,0);
@@ -351,21 +358,21 @@ const calc=()=>$("rem").textContent=fmt((+$("total").value||0)-(+$("paid").value
 /* ===== الحساب التلقائي ===== */
 let manual=false;
 const PX=window.PRICING.extras;
-$("xtr").innerHTML=PX.map(e=>'<div class="xr"><'+(e.m||e.q?'label':'label')+'>'+(e.m||e.q?'':'<input type="checkbox" id="x_'+e.k+'"> ')+e.n+'</label>'+(e.m?'<input type="number" min="0" inputmode="numeric" id="x_'+e.k+'" placeholder="المبلغ">':e.q?'<input type="number" min="0" inputmode="numeric" id="x_'+e.k+'" placeholder="العدد">':'')+'</div>').join("");
+$("xtr").innerHTML=PX.map(e=>'<div class="xr"><'+(e.m||e.q?'label':'label')+'>'+(e.m||e.q?'':'<input type="checkbox" id="x_'+e.k+'"> ')+e.n+'</label>'+(e.m?'<input type="number" min="0" inputmode="numeric" id="x_'+e.k+'" placeholder="المبلغ">':e.q?'<input type="number" min="0" inputmode="numeric" id="x_'+e.k+'" placeholder="'+(e.ph||'العدد')+'">':'')+'</div>').join("");
 function xin(){const o={};PX.forEach(e=>{const el=$("x_"+e.k);o[e.k]=el.type==="checkbox"?(el.checked?1:0):(+el.value||0)});return o}
 function xset(o){PX.forEach(e=>{const el=$("x_"+e.k),v=(o&&o[e.k])||0;if(el.type==="checkbox")el.checked=!!v;else el.value=v||""})}
-function pin(){return {hall:$("hall").value,g:$("guests").value,member:$("member").value.trim(),buffet:$("buffet").value,ex:xin(),kg:$("kg").value}}
+function pin(){return {hall:$("hall").value,g:$("guests").value,member:$("member").value.trim(),buffet:$("buffet").value,ex:xin(),kg:$("kg").value,disc:$("disc").value,ins:$("ins").value}}
 function auto(){
   const i=pin(),r=window.priceCalc(i),g=+i.g||0;
   $("gwarn").innerHTML=r.warn.map(m=>'<div class="msg er">⚠ '+m+' (تنبيه بس، تقدر تكمل)</div>').join("");
   $("bd").innerHTML=!g?'<small>اكتب عدد الضيوف عشان يتحسب السعر، أو اكتب السعر بإيدك.</small>':
-    r.lines.map(x=>'<div><span>'+esc(x.l)+(x.q?' <small>('+fmt(x.q)+' × '+fmt(x.u)+')</small>':'')+'</span><b>'+fmt(x.a)+'</b></div>').join("")+'<div class="t"><span>الإجمالي التلقائي</span><b>'+fmt(r.total)+'</b></div>'+(i.member?'<div><small>خصم العضوية متفعّل (كارنيه '+esc(i.member)+')</small></div>':'');
+    r.lines.map(x=>'<div><span>'+esc(x.l)+(x.q?' <small>('+fmt(x.q)+' × '+fmt(x.u)+')</small>':'')+'</span><b>'+fmt(x.a)+'</b></div>').join("")+'<div class="t"><span>الإجمالي التلقائي</span><b>'+fmt(r.total)+'</b></div>'+(r.ins>0&&!r.insIn?'<div><span>تأمين <small>(منفصل، مش داخل الإجمالي ولا الباقي)</small></span><b>'+fmt(r.ins)+'</b></div>':'')+(i.member?'<div><small>خصم العضوية متفعّل (كارنيه '+esc(i.member)+')</small></div>':'');
   if(!manual&&g){$("total").value=r.total}
   $("recalc").hidden=!manual||!g;
   calc();
 }
 ["hall","buffet"].forEach(k=>$(k).addEventListener("change",auto));
-["guests","member","kg"].forEach(k=>$(k).addEventListener("input",auto));
+["guests","member","kg","disc","ins"].forEach(k=>$(k).addEventListener("input",auto));
 $("xtr").addEventListener("input",auto);$("xtr").addEventListener("change",auto);
 $("total").addEventListener("input",()=>{manual=true;$("recalc").hidden=!(+$("guests").value);});
 $("recalc").onclick=()=>{manual=false;auto()};
@@ -374,7 +381,7 @@ $("total").oninput=calc;$("paid").oninput=calc;
 
 $("save").onclick=async()=>{
   const v={client:$("client").value.trim(),phone:$("phone").value.trim(),hall:$("hall").value,date:$("date").value,
-    details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0,guests:+$("guests").value||0,member:$("member").value.trim(),kg:+$("kg").value||0,xs:xin(),manual:manual,auto:Math.round(window.priceCalc(pin()).total)};
+    details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0,guests:+$("guests").value||0,member:$("member").value.trim(),kg:+$("kg").value||0,disc:+$("disc").value||0,ins:+$("ins").value||0,xs:xin(),manual:manual,auto:Math.round(window.priceCalc(pin()).total)};
   const er=m=>$("err").innerHTML='<div class="msg er">'+m+"</div>";
   if(!v.client||!v.phone||!v.date)return er("اكتب اسم العميل ورقم التليفون والتاريخ.");
   if(v.paid>v.total)return er("المدفوع أكبر من السعر الكلي.");
