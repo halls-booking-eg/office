@@ -34,6 +34,12 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 .msg.er{background:var(--erb);color:var(--er)}.msg.ok{background:var(--okb);color:var(--ok)}
 .remv{font-size:18px;font-weight:700;padding:10px;background:var(--card);border:1px dashed var(--bd);border-radius:10px;margin-top:10px;text-align:center}
 .empty{text-align:center;color:var(--mu);padding:24px}
+#rep{display:none;position:fixed;inset:0;z-index:99;background:#fff;color:#000;overflow:auto;padding:10px;direction:rtl}
+#rep .bar{display:flex;gap:8px;margin-bottom:10px}#rep .bar button{flex:1;padding:12px;border:0;border-radius:10px;background:#7a2e4d;color:#fff;font:inherit;font-weight:700}#rep .bar button+button{background:#666}
+#rep h2{margin:6px 0}#rep .sub{color:#555;margin-bottom:10px}
+#rep table{width:100%;border-collapse:collapse;font-size:13px}#rep th,#rep td{border:1px solid #999;padding:5px;text-align:right}#rep th{background:#eee}
+#rep table.d th{width:35%}#rep table.l{min-width:620px;font-size:12px}#rep table.l td{white-space:nowrap}
+@media print{body>*:not(#rep){display:none!important}#rep{position:static;display:block!important;padding:0}#rep .bar{display:none}#rep table.l{min-width:0;font-size:11px}@page{size:A4 landscape;margin:10mm}}
 </style>
 </head>
 <body>
@@ -48,8 +54,17 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 
 <section id="app" hidden>
 <div class="top"><h1 id="hi"></h1><button id="out">خروج</button></div>
-<div class="tabs"><button id="t1" class="on">الحجوزات</button><button id="t2">+ حجز جديد</button></div>
+<div class="tabs"><button id="t1" class="on">الحجوزات</button><button id="t2">+ حجز جديد</button><button id="t3" style="display:none">📤 تصدير</button></div>
 <div id="list"><div class="chips" id="chips"></div><div id="cards"></div></div>
+<div id="exp" hidden>
+<h1>تصدير الحجوزات</h1>
+<label>من تاريخ</label><input id="xfrom" type="date">
+<label>إلى تاريخ</label><input id="xto" type="date">
+<label>الحالة</label><select id="xst"><option value="approved">المثبتة فقط</option><option value="all">الكل (ما عدا المرفوضة)</option><option value="pending">بانتظار الموافقة فقط</option></select>
+<div id="xcount" class="mu"></div>
+<button class="btn" id="xxl">📊 تحميل Excel</button>
+<button class="btn" id="xpdf">📄 عرض PDF / طباعة</button>
+</div>
 <div id="form" hidden>
 <label>اسم العميل</label><input id="client">
 <label>رقم التليفون</label><input id="phone" type="tel" inputmode="tel">
@@ -67,6 +82,45 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 </div>
 </section>
 
+<script>
+(function(){
+const COLS=["التاريخ","القاعة","العميل","التليفون","التفاصيل","الطلبات","البوفيه","الكلي","المدفوع","الباقي","الحالة","سجّله"];
+const STN={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const row=b=>[b.date,b.hall,b.client,b.phone,b.details||"",b.reqs||"",b.buffet,b.total,b.paid,(b.total-b.paid),STN[b.status]||b.status,b.by];
+window.expCSV=function(list,name){
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=[COLS.map(q).join(",")];
+  list.forEach(b=>{const r=row(b);r[3]='="'+String(r[3]).replace(/"/g,"")+'"';lines.push(r.map((v,i)=>i===3?'"'+v.replace(/"/g,'""')+'"':q(v)).join(","))});
+  const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const file=new File([blob],name+".csv",{type:"text/csv"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&window.__share){
+    navigator.share({files:[file],title:name}).catch(()=>{});return;
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name+".csv";document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+};
+window.expReport=function(list,title,sub){
+  const n=v=>Number(v).toLocaleString("ar-EG");
+  let T=0,P=0;list.forEach(b=>{T+=+b.total||0;P+=+b.paid||0});
+  let body;
+  if(list.length===1){
+    const b=list[0];
+    body='<table class="d">'+[["العميل",b.client],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
+  }else{
+    body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>العميل</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الحالة</th></tr></thead><tbody>'+
+    list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
+    '</tbody><tfoot><tr><th colspan=5>الإجمالي ('+n(list.length)+' حجز)</th><th>'+n(T)+'</th><th>'+n(P)+'</th><th>'+n(T-P)+'</th><th></th></tr></tfoot></table>';
+  }
+  let el=document.getElementById("rep");
+  if(!el){el=document.createElement("div");el.id="rep";document.body.appendChild(el)}
+  el.innerHTML='<div class="bar"><button id="rprint">🖨 طباعة / حفظ PDF</button><button id="rclose">إغلاق</button></div><div class="sheet"><h2>'+esc(title)+'</h2><div class="sub">'+esc(sub||"")+'</div>'+body+'</div>';
+  el.style.display="block";window.scrollTo(0,0);
+  document.getElementById("rprint").onclick=()=>window.print();
+  document.getElementById("rclose").onclick=()=>{el.style.display="none"};
+};
+})();
+</script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -115,7 +169,7 @@ onAuthStateChanged(auth,async u=>{
   }
   $("login").hidden=true;$("app").hidden=false;$("lerr").innerHTML="";
   $("hi").textContent="أهلاً "+me.name+(isMgr()?" (مدير)":"");
-  $("t2").style.display="";
+  $("t2").style.display="";$("t3").style.display=isMgr()?"":"none";
   $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
   tab(1);
   unsub=onSnapshot(collection(db,"bookings"),snap=>{
@@ -162,7 +216,7 @@ function render(){
   if(!rows.length){$("cards").innerHTML='<div class="empty">لا توجد حجوزات</div>';return}
   $("cards").innerHTML=rows.map(b=>{
     const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
-    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div>`:"";
+    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📄 PDF</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
     return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
 <div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
 <div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
@@ -177,6 +231,8 @@ $("cards").onclick=async e=>{
   if(!a)return;
   const b=all.find(x=>x.id===id);
   if(a==="edit"){startEdit(b);return}
+  if(a==="xpdf"){expReport([b],"حجز: "+b.client,b.hall+" - "+b.date);return}
+  if(a==="xxl"){window.__share=true;expCSV([b],"حجز_"+b.client+"_"+b.date);return}
   if(a==="delete"){
     if(!confirm("متأكد إنك عايز تحذف الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
     try{
@@ -196,8 +252,9 @@ $("cards").onclick=async e=>{
 };
 
 function tab(n){
-  $("list").hidden=n!==1;$("form").hidden=n!==2;
-  $("t1").className=n===1?"on":"";$("t2").className=n===2?"on":"";
+  $("list").hidden=n!==1;$("form").hidden=n!==2;$("exp").hidden=n!==3;
+  $("t1").className=n===1?"on":"";$("t2").className=n===2?"on":"";$("t3").className=n===3?"on":"";
+  if(n===3)xcount();
 }
 function resetForm(){
   editId=null;
@@ -214,8 +271,20 @@ function startEdit(b){
   $("save").textContent="حفظ التعديلات";$("t2").textContent="✎ تعديل حجز";
   tab(2);window.scrollTo(0,0);
 }
+$("t3").onclick=()=>{if(editId)resetForm();tab(3)};
 $("t1").onclick=()=>tab(1);$("t2").onclick=()=>{if(editId)resetForm();tab(2)};
 
+
+function xlist(){
+  const f=$("xfrom").value,t=$("xto").value,st=$("xst").value;
+  return all.filter(b=>b.status!=="deleted"&&b.status!=="rejected"&&(st==="all"||b.status===st)&&(!f||b.date>=f)&&(!t||b.date<=t)).sort((a,b)=>a.date<b.date?-1:1);
+}
+function xcount(){$("xcount").textContent="عدد الحجوزات في الفترة: "+fmt(xlist().length)}
+["xfrom","xto","xst"].forEach(i=>$(i).onchange=xcount);
+function xname(){return "حجوزات_"+($("xfrom").value||"البداية")+"_"+($("xto").value||"النهاية")}
+$("xxl").onclick=()=>{const l=xlist();if(!l.length){alert("مفيش حجوزات في الفترة دي.");return}window.__share=true;expCSV(l,xname())};
+$("xpdf").onclick=()=>{const l=xlist();if(!l.length){alert("مفيش حجوزات في الفترة دي.");return}
+  expReport(l,"تقرير الحجوزات","الفترة: "+($("xfrom").value||"من البداية")+" إلى "+($("xto").value||"للنهاية"))};
 let editId=null;
 const taken=(h,d)=>all.some(b=>b.id!==editId&&b.hall===h&&b.date===d&&b.status!=="rejected"&&b.status!=="deleted");
 function checkAvail(){
