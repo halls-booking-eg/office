@@ -40,6 +40,7 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 #rep table{width:100%;border-collapse:collapse;font-size:13px}#rep th,#rep td{border:1px solid #999;padding:5px;text-align:right}#rep th{background:#eee}
 #rep table.d th{width:35%}#rep table.l{min-width:620px;font-size:12px}#rep table.l td{white-space:nowrap}
 @media print{body>*:not(#rep){display:none!important}#rep{position:static;display:block!important;padding:0}#rep .bar{display:none}#rep table.l{min-width:0;font-size:11px}@page{size:A4 landscape;margin:10mm}}
+.bd{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;margin-top:10px;font-size:14px}.bd div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--bd)}.bd .t{font-weight:700;font-size:16px;border:0}.bd small{color:var(--mu,#888)}.xr{display:flex;align-items:center;gap:8px;margin:6px 0}.xr input[type=number]{width:90px;margin:0}.xr label{margin:0;flex:1;display:flex;align-items:center;gap:8px;font-size:15px}.xr input[type=checkbox]{width:22px;height:22px;min-width:22px;margin:0;padding:0}
 </style>
 </head>
 <body>
@@ -74,7 +75,14 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 <label>تفاصيل الفرح أو الحفلة</label><textarea id="details" rows="2"></textarea>
 <label>الطلبات المطلوبة</label><textarea id="reqs" rows="2"></textarea>
 <label>نوع البوفيه</label><select id="buffet"></select>
-<label>السعر الكلي (جنيه)</label><input id="total" type="number" inputmode="numeric" min="0">
+<label>عدد الضيوف</label><input id="guests" type="number" inputmode="numeric" min="0">
+<div id="gwarn"></div>
+<label>رقم كارنيه العضوية (لو عضو)</label><input id="member" inputmode="numeric">
+<label>الإضافات</label><div id="xtr"></div>
+<label>كيلو تسويات لحوم/دواجن (٨٠ جنيه للكيلو)</label><input id="kg" type="number" inputmode="decimal" min="0">
+<div class="bd" id="bd"></div>
+<label>السعر الكلي (جنيه) - بيتحسب لوحده، تقدر تعدله بإيدك</label><input id="total" type="number" inputmode="numeric" min="0">
+<button class="btn" id="recalc" type="button" hidden>↻ ارجع للحساب التلقائي</button>
 <label>المدفوع (جنيه)</label><input id="paid" type="number" inputmode="numeric" min="0">
 <div class="remv">الباقي: <span id="rem">0</span> جنيه</div>
 <div id="err"></div>
@@ -120,6 +128,42 @@ window.expReport=function(list,title,sub){
   document.getElementById("rclose").onclick=()=>{el.style.display="none"};
 };
 })();
+</script>
+<script>
+/* ===== قواعد التسعير: عدّل الأرقام هنا بس ===== */
+window.PRICING={
+ halls:{"الأميرة":{base:40000,incl:100,extra:50,min:100,max:320},"الأميرة جاردن":{base:30000,incl:100,extra:100,min:100,max:500},"ماتروشكا":{base:20000,incl:100,extra:100,min:100,max:400},"نارا":{base:20000,incl:50,extra:50,min:50,max:150}},
+ hallMemberPct:10,
+ buffets:{"هاي تي ١":115,"هاي تي ٢":165,"اسناكس":165,"سيت منيو ١":265,"سيت منيو ٢":265,"سيت منيو ٣":315,"سيت منيو ٤":475,"اوبن بوفيه":600},
+ servicePct:15, memberMealOff:15, kgPrice:80,
+ extras:[{k:"c3",n:"تورتة ٣ دور",p:2300},{k:"c5",n:"تورتة ٥ دور",p:2950},{k:"cf",n:"تورتة شو فاكهة",p:2300},{k:"cs",n:"تورتة شو شموع",p:2000},{k:"ph",n:"مصور فوتوغرافر",p:3000},{k:"wb",n:"ويلكم بورد",p:2000},{k:"zd",n:"زفة دمياطي",p:3000},{k:"zk",n:"زفة دبكة",p:6000},{k:"sb",n:"سويت تجهيز عروسة",p:2500},{k:"gr",n:"غرفة تجهيز",p:2000},{k:"mo",n:"مأذون من الخارج",p:1000},{k:"mm",n:"مأذون من المكتب (اكتب المبلغ)",m:1},{k:"fs",n:"فاير شو ٤ سبارك",p:4000,q:1},{k:"en",n:"رسوم دخول أي بند من الخارج",p:1000,q:1}]
+};
+/* ترتيب الحساب: القاعة -> خصم العضو على القاعة -> الوجبة (بعد خصم العضو للفرد) -> خدمة على الوجبة بس -> الإضافات (من غير خدمة) -> كيلو التسويات */
+window.priceCalc=function(i){
+ const P=window.PRICING,L=[],w=[];let T=0;const R=Math.round;
+ const add=(l,a,q,u)=>{L.push({l:l,a:a,q:q,u:u});T+=a};
+ const g=+i.g||0,h=P.halls[i.hall];
+ if(h&&g>0){
+  if(g<h.min||g>h.max)w.push("عدد الضيوف خارج سعة القاعة ("+h.min+" إلى "+h.max+")");
+  add("سعر القاعة (يشمل أول "+h.incl+" فرد)",h.base);
+  const ex=Math.max(0,g-h.incl);
+  if(ex>0)add("ضيوف زيادة",ex*h.extra,ex,h.extra);
+  if(i.member){const hp=h.base+ex*h.extra;add("خصم عضوية "+P.hallMemberPct+"٪ على القاعة",-R(hp*P.hallMemberPct/100))}
+ }
+ const bp=P.buffets[i.buffet];
+ if(bp!=null&&g>0){
+  add("الوجبات ("+i.buffet+")",g*bp,g,bp);
+  let meal=g*bp;
+  if(i.member){add("خصم عضو الدار على الوجبة",-g*P.memberMealOff,g,P.memberMealOff);meal-=g*P.memberMealOff}
+  add("خدمة "+P.servicePct+"٪ على الوجبات",R(meal*P.servicePct/100));
+ }
+ P.extras.forEach(e=>{
+  if(e.m){const a=+(i.ex&&i.ex[e.k])||0;if(a>0)add(e.n.replace(/ \(.*\)/,""),a);return}
+  const q=+(i.ex&&i.ex[e.k])||0;if(q>0)add(e.n,q*e.p,e.q?q:0,e.q?e.p:0);
+ });
+ const kg=+i.kg||0;if(kg>0)add("تسويات كيلو لحوم/دواجن",R(kg*P.kgPrice),kg,P.kgPrice);
+ return {lines:L,total:T,warn:w};
+};
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -258,8 +302,8 @@ function tab(n){
 }
 function resetForm(){
   editId=null;
-  ["client","phone","date","details","reqs","total","paid"].forEach(i=>$(i).value="");
-  $("err").innerHTML="";$("avail").innerHTML="";calc();
+  ["client","phone","date","details","reqs","total","paid","guests","member","kg"].forEach(i=>$(i).value="");
+  manual=false;xset({});$("err").innerHTML="";$("avail").innerHTML="";auto();
   $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
   $("t2").textContent="+ حجز جديد";
 }
@@ -267,7 +311,8 @@ function startEdit(b){
   resetForm();editId=b.id;
   $("client").value=b.client;$("phone").value=b.phone;$("hall").value=b.hall;$("date").value=b.date;
   $("details").value=b.details||"";$("reqs").value=b.reqs||"";$("buffet").value=b.buffet;
-  $("total").value=b.total;$("paid").value=b.paid;calc();checkAvail();
+  $("guests").value=b.guests||"";$("member").value=b.member||"";$("kg").value=b.kg||"";xset(b.xs);
+  manual=!!b.manual||!b.guests;$("total").value=b.total;$("paid").value=b.paid;auto();checkAvail();
   $("save").textContent="حفظ التعديلات";$("t2").textContent="✎ تعديل حجز";
   tab(2);window.scrollTo(0,0);
 }
@@ -292,12 +337,34 @@ function checkAvail(){
   $("avail").innerHTML=!d?"":taken(h,d)?'<div class="msg er">⛔ القاعة دي محجوزة في اليوم ده</div>':'<div class="msg ok">✔ القاعة متاحة في اليوم ده</div>';
 }
 const calc=()=>$("rem").textContent=fmt((+$("total").value||0)-(+$("paid").value||0));
+
+/* ===== الحساب التلقائي ===== */
+let manual=false;
+const PX=window.PRICING.extras;
+$("xtr").innerHTML=PX.map(e=>'<div class="xr"><'+(e.m||e.q?'label':'label')+'>'+(e.m||e.q?'':'<input type="checkbox" id="x_'+e.k+'"> ')+e.n+'</label>'+(e.m?'<input type="number" min="0" inputmode="numeric" id="x_'+e.k+'" placeholder="المبلغ">':e.q?'<input type="number" min="0" inputmode="numeric" id="x_'+e.k+'" placeholder="العدد">':'')+'</div>').join("");
+function xin(){const o={};PX.forEach(e=>{const el=$("x_"+e.k);o[e.k]=el.type==="checkbox"?(el.checked?1:0):(+el.value||0)});return o}
+function xset(o){PX.forEach(e=>{const el=$("x_"+e.k),v=(o&&o[e.k])||0;if(el.type==="checkbox")el.checked=!!v;else el.value=v||""})}
+function pin(){return {hall:$("hall").value,g:$("guests").value,member:$("member").value.trim(),buffet:$("buffet").value,ex:xin(),kg:$("kg").value}}
+function auto(){
+  const i=pin(),r=window.priceCalc(i),g=+i.g||0;
+  $("gwarn").innerHTML=r.warn.map(m=>'<div class="msg er">⚠ '+m+' (تنبيه بس، تقدر تكمل)</div>').join("");
+  $("bd").innerHTML=!g?'<small>اكتب عدد الضيوف عشان يتحسب السعر، أو اكتب السعر بإيدك.</small>':
+    r.lines.map(x=>'<div><span>'+esc(x.l)+(x.q?' <small>('+fmt(x.q)+' × '+fmt(x.u)+')</small>':'')+'</span><b>'+fmt(x.a)+'</b></div>').join("")+'<div class="t"><span>الإجمالي التلقائي</span><b>'+fmt(r.total)+'</b></div>'+(i.member?'<div><small>خصم العضوية متفعّل (كارنيه '+esc(i.member)+')</small></div>':'');
+  if(!manual&&g){$("total").value=r.total}
+  $("recalc").hidden=!manual||!g;
+  calc();
+}
+["hall","buffet"].forEach(k=>$(k).addEventListener("change",auto));
+["guests","member","kg"].forEach(k=>$(k).addEventListener("input",auto));
+$("xtr").addEventListener("input",auto);$("xtr").addEventListener("change",auto);
+$("total").addEventListener("input",()=>{manual=true;$("recalc").hidden=!(+$("guests").value);});
+$("recalc").onclick=()=>{manual=false;auto()};
 $("hall").onchange=checkAvail;$("date").onchange=checkAvail;
 $("total").oninput=calc;$("paid").oninput=calc;
 
 $("save").onclick=async()=>{
   const v={client:$("client").value.trim(),phone:$("phone").value.trim(),hall:$("hall").value,date:$("date").value,
-    details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0};
+    details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0,guests:+$("guests").value||0,member:$("member").value.trim(),kg:+$("kg").value||0,xs:xin(),manual:manual,auto:Math.round(window.priceCalc(pin()).total)};
   const er=m=>$("err").innerHTML='<div class="msg er">'+m+"</div>";
   if(!v.client||!v.phone||!v.date)return er("اكتب اسم العميل ورقم التليفون والتاريخ.");
   if(v.paid>v.total)return er("المدفوع أكبر من السعر الكلي.");
@@ -327,8 +394,7 @@ $("save").onclick=async()=>{
       tx.set(ref,{...v,status:"pending",by:me.name,uid:auth.currentUser.uid,createdAt:serverTimestamp()});
     });
     if(isMgr())await updateDoc(ref,{status:"approved"});
-    ["client","phone","date","details","reqs","total","paid"].forEach(i=>$(i).value="");
-    $("err").innerHTML="";$("avail").innerHTML="";calc();filter=isMgr()?"approved":"pending";tab(1);render();
+    resetForm();filter=isMgr()?"approved":"pending";tab(1);render();
   }catch(e){
     er(e==="taken"?"القاعة دي محجوزة في اليوم ده":"تعذّر حفظ الحجز، حاول تاني.");
   }
