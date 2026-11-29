@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حجوزات القاعات</title>
+<style>
+:root{--bg:#f6f4f0;--card:#fff;--tx:#1d1b18;--mu:#6d675f;--bd:#e3ded6;--pr:#7a2e4d;--prt:#fff;--ok:#1f7a4d;--okb:#dff3e8;--wa:#9a6400;--wab:#fff0cf;--er:#b3261e;--erb:#fde3e1}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#16140f;--card:#211e18;--tx:#f1ede6;--mu:#a49d92;--bd:#38332a;--pr:#d98aa9;--prt:#2a0f1b;--ok:#6fd3a0;--okb:#173a28;--wa:#f0bf63;--wab:#3b2e0f;--er:#f2a09a;--erb:#431c19}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;font-size:16px;padding:env(safe-area-inset-top,0px) 12px 24px;max-width:520px;margin-inline:auto}
+h1{font-size:20px;margin:14px 0 8px}
+label{display:block;font-size:14px;color:var(--mu);margin:10px 0 4px}
+select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top button{width:auto;padding:7px 12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit}
+.tabs{display:flex;gap:6px;margin:10px 0}
+.tabs button,.chips button{flex:1;padding:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;cursor:pointer}
+.tabs button.on,.chips button.on{background:var(--pr);color:var(--prt);border-color:var(--pr)}
+.chips{display:flex;gap:6px;margin-bottom:10px}.chips button{padding:7px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.hall{font-weight:700;font-size:17px}
+.mu{color:var(--mu);font-size:14px;margin-top:4px}
+.badge{font-size:13px;padding:3px 10px;border-radius:99px}
+.b-pending{background:var(--wab);color:var(--wa)}.b-approved{background:var(--okb);color:var(--ok)}.b-rejected{background:var(--erb);color:var(--er)}
+.money{display:flex;gap:6px;margin-top:8px}.money div{flex:1;background:var(--bg);border-radius:8px;padding:6px;text-align:center;font-size:13px;color:var(--mu)}
+.money b{display:block;color:var(--tx);font-size:15px}.rem b{color:var(--er)}
+.btn{width:100%;padding:13px;border:0;border-radius:12px;background:var(--pr);color:var(--prt);font:inherit;font-weight:700;margin-top:14px;cursor:pointer}
+.btn:disabled{opacity:.5}
+.act{display:flex;gap:8px;margin-top:10px}.act button{flex:1;padding:10px;border:0;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;color:#fff}
+.yes{background:var(--ok)}.no{background:var(--er)}
+.msg{padding:10px;border-radius:10px;margin-top:10px;font-size:14px}
+.msg.er{background:var(--erb);color:var(--er)}.msg.ok{background:var(--okb);color:var(--ok)}
+.remv{font-size:18px;font-weight:700;padding:10px;background:var(--card);border:1px dashed var(--bd);border-radius:10px;margin-top:10px;text-align:center}
+.empty{text-align:center;color:var(--mu);padding:24px}
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+<h1>📅 حجوزات القاعات</h1>
+<label>اسم المستخدم</label><input id="u" autocapitalize="none" autocomplete="username" dir="ltr">
+<label>كلمة السر</label><input id="p" type="password" autocomplete="current-password" dir="ltr">
+<div id="lerr"></div>
+<button class="btn" id="lbtn">دخول</button>
+</section>
+
+<section id="app" hidden>
+<div class="top"><h1 id="hi"></h1><button id="out">خروج</button></div>
+<div class="tabs"><button id="t1" class="on">الحجوزات</button><button id="t2">+ حجز جديد</button></div>
+<div id="list"><div class="chips" id="chips"></div><div id="cards"></div></div>
+<div id="form" hidden>
+<label>اسم العميل</label><input id="client">
+<label>رقم التليفون</label><input id="phone" type="tel" inputmode="tel">
+<label>القاعة</label><select id="hall"></select>
+<label>تاريخ الحجز</label><input id="date" type="date">
+<div id="avail"></div>
+<label>تفاصيل الفرح أو الحفلة</label><textarea id="details" rows="2"></textarea>
+<label>الطلبات المطلوبة</label><textarea id="reqs" rows="2"></textarea>
+<label>نوع البوفيه</label><select id="buffet"></select>
+<label>السعر الكلي (جنيه)</label><input id="total" type="number" inputmode="numeric" min="0">
+<label>المدفوع (جنيه)</label><input id="paid" type="number" inputmode="numeric" min="0">
+<div class="remv">الباقي: <span id="rem">0</span> جنيه</div>
+<div id="err"></div>
+<button class="btn" id="save">إرسال الحجز للمدير</button>
+</div>
+</section>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,collection,onSnapshot,runTransaction,writeBatch,updateDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* ====== الصق إعدادات Firebase بتاعتك هنا ====== */
+const firebaseConfig={
+  apiKey:"AIzaSyDRQ1KcWSWwy0lmAWo7RzDC_LMktdUUrxM",
+  authDomain:"eagles-weeding-5be4b.firebaseapp.com",
+  projectId:"eagles-weeding-5be4b",
+  appId:"1:1003544794245:web:c2f1d6cd8355162c3505ec"
+};
+const EMAIL_SUFFIX="@halls.app"; // اسم المستخدم + اللاحقة دي = الإيميل في Firebase
+/* =============================================== */
+
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const HALLS=["الأميرة","الأميرة جاردن","نارا","مطعم الفندق"];
+const BUFFETS=["بوفيه مفتوح","بوفيه ملكي","عشاء على الترابيزة","مشروبات وحلويات فقط"];
+const ST={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>Number(n).toLocaleString("ar-EG");
+const opts=(el,a)=>el.innerHTML=a.map(x=>"<option>"+x+"</option>").join("");
+opts($("hall"),HALLS);opts($("buffet"),BUFFETS);
+
+let me=null,all=[],unsub=null,filter="all";
+const isMgr=()=>me&&me.role==="manager";
+const slotId=(hall,date)=>"h"+HALLS.indexOf(hall)+"_"+date;
+
+onAuthStateChanged(auth,async u=>{
+  if(unsub){unsub();unsub=null}
+  if(!u){me=null;$("app").hidden=true;$("login").hidden=false;return}
+  try{
+    const s=await getDoc(doc(db,"users",u.uid));
+    if(!s.exists())throw 0;
+    me=s.data();
+  }catch(e){
+    $("lerr").innerHTML='<div class="msg er">الحساب ده مش مفعّل. كلّم المدير.</div>';
+    signOut(auth);return;
+  }
+  $("login").hidden=true;$("app").hidden=false;
+  $("hi").textContent="أهلاً "+me.name+(isMgr()?" (مدير)":"");
+  $("t2").style.display="";
+  $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
+  tab(1);
+  unsub=onSnapshot(collection(db,"bookings"),snap=>{
+    all=snap.docs.map(d=>({id:d.id,...d.data()}));
+    render();checkAvail();
+  },()=>{$("cards").innerHTML='<div class="msg er">تعذّر تحميل الحجوزات.</div>'});
+});
+
+$("lbtn").onclick=async()=>{
+  $("lerr").innerHTML="";
+  try{
+    await signInWithEmailAndPassword(auth,$("u").value.trim().toLowerCase()+EMAIL_SUFFIX,$("p").value);
+  }catch(e){
+    $("lerr").innerHTML='<div class="msg er">اسم المستخدم أو كلمة السر غلط.</div>';
+  }
+};
+$("out").onclick=()=>signOut(auth);
+
+function chips(){
+  const c=[["all","الكل"],["pending","بانتظار"],["approved","مثبت"],["rejected","مرفوض"]];
+  $("chips").innerHTML=c.map(x=>`<button data-f="${x[0]}" class="${filter===x[0]?"on":""}">${x[1]}</button>`).join("");
+}
+function render(){
+  chips();
+  const rows=all.filter(b=>filter==="all"||b.status===filter).sort((a,b)=>a.date<b.date?-1:1);
+  if(!rows.length){$("cards").innerHTML='<div class="empty">لا توجد حجوزات</div>';return}
+  $("cards").innerHTML=rows.map(b=>{
+    const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
+    return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
+<div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
+<div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
+${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
+<div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
+<div class="mu">سجّله: ${esc(b.by)}</div>${act}</div>`;
+  }).join("");
+}
+$("chips").onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;render()}};
+$("cards").onclick=async e=>{
+  const a=e.target.dataset.a,id=e.target.dataset.id;
+  if(!a)return;
+  const b=all.find(x=>x.id===id);
+  try{
+    const batch=writeBatch(db);
+    batch.update(doc(db,"bookings",id),{status:a});
+    if(a==="rejected")batch.delete(doc(db,"slots",slotId(b.hall,b.date)));
+    await batch.commit();
+  }catch(err){alert("تعذّر تنفيذ العملية.")}
+};
+
+function tab(n){
+  $("list").hidden=n!==1;$("form").hidden=n!==2;
+  $("t1").className=n===1?"on":"";$("t2").className=n===2?"on":"";
+}
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+
+const taken=(h,d)=>all.some(b=>b.hall===h&&b.date===d&&b.status!=="rejected");
+function checkAvail(){
+  const h=$("hall").value,d=$("date").value;
+  $("avail").innerHTML=!d?"":taken(h,d)?'<div class="msg er">⛔ القاعة دي محجوزة في اليوم ده</div>':'<div class="msg ok">✔ القاعة متاحة في اليوم ده</div>';
+}
+const calc=()=>$("rem").textContent=fmt((+$("total").value||0)-(+$("paid").value||0));
+$("hall").onchange=checkAvail;$("date").onchange=checkAvail;
+$("total").oninput=calc;$("paid").oninput=calc;
+
+$("save").onclick=async()=>{
+  const v={client:$("client").value.trim(),phone:$("phone").value.trim(),hall:$("hall").value,date:$("date").value,
+    details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0};
+  const er=m=>$("err").innerHTML='<div class="msg er">'+m+"</div>";
+  if(!v.client||!v.phone||!v.date)return er("اكتب اسم العميل ورقم التليفون والتاريخ.");
+  if(v.paid>v.total)return er("المدفوع أكبر من السعر الكلي.");
+  if(taken(v.hall,v.date))return er("القاعة دي محجوزة في اليوم ده");
+  $("save").disabled=true;
+  try{
+    const ref=doc(collection(db,"bookings")),slot=doc(db,"slots",slotId(v.hall,v.date));
+    await runTransaction(db,async tx=>{
+      if((await tx.get(slot)).exists())throw "taken";
+      tx.set(slot,{bookingId:ref.id});
+      tx.set(ref,{...v,status:"pending",by:me.name,uid:auth.currentUser.uid,createdAt:serverTimestamp()});
+    });
+    if(isMgr())await updateDoc(ref,{status:"approved"});
+    ["client","phone","date","details","reqs","total","paid"].forEach(i=>$(i).value="");
+    $("err").innerHTML="";$("avail").innerHTML="";calc();filter=isMgr()?"approved":"pending";tab(1);render();
+  }catch(e){
+    er(e==="taken"?"القاعة دي محجوزة في اليوم ده":"تعذّر حفظ الحجز، حاول تاني.");
+  }
+  $("save").disabled=false;
+};
+</script>
+</body>
+</html>
