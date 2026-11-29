@@ -81,7 +81,7 @@ select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-
 <label>الإضافات</label><div id="xtr"></div>
 <label>كيلو تسويات لحوم/دواجن (٨٠ جنيه للكيلو)</label><input id="kg" type="number" inputmode="decimal" min="0">
 <label>خصم (جنيه، بيتخصم من الإجمالي بعد كل الحساب)</label><input id="disc" type="number" inputmode="numeric" min="0">
-<label>تأمين (جنيه)</label><input id="ins" type="number" inputmode="numeric" min="0">
+<label>تأمين (جنيه، بيتضاف للإجمالي)</label><input id="ins" type="number" inputmode="numeric" min="0">
 <div class="bd" id="bd"></div>
 <label>السعر الكلي (جنيه) - بيتحسب لوحده، تقدر تعدله بإيدك</label><input id="total" type="number" inputmode="numeric" min="0">
 <button class="btn" id="recalc" type="button" hidden>↻ ارجع للحساب التلقائي</button>
@@ -116,7 +116,7 @@ window.expReport=function(list,title,sub){
   let body;
   if(list.length===1){
     const b=list[0];
-    body='<table class="d">'+[["العميل",b.client],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",n(b.disc||0)+" جنيه"],["التأمين ("+((window.PRICING&&PRICING.insuranceInTotal)?"داخل الإجمالي":"منفصل، غير محسوب في الإجمالي")+")",n(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
+    body='<table class="d">'+[["العميل",b.client],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",n(b.disc||0)+" جنيه"],["التأمين (داخل الإجمالي)",n(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
   }else{
     body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>العميل</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الخصم</th><th>التأمين</th><th>الحالة</th></tr></thead><tbody>'+
     list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+n(b.disc||0)+"</td><td>"+n(b.ins||0)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
@@ -136,7 +136,7 @@ window.expReport=function(list,title,sub){
 window.PRICING={
  halls:{"الأميرة":{base:40000,incl:100,extra:50,min:100,max:320},"الأميرة جاردن":{base:30000,incl:100,extra:100,min:100,max:500},"ماتروشكا":{base:20000,incl:100,extra:100,min:100,max:400},"نارا":{base:20000,incl:100,extra:50,min:50,max:150}},
  hallMemberPct:10,
- insuranceInTotal:false, /* التأمين: false = سطر منفصل مش داخل الإجمالي، true = يتضاف للإجمالي */
+ insuranceInTotal:true, /* التأمين: false = سطر منفصل مش داخل الإجمالي، true = يتضاف للإجمالي */
  buffets:{"هاي تي ١":115,"هاي تي ٢":165,"اسناكس":165,"سيت منيو ١":265,"سيت منيو ٢":265,"سيت منيو ٣":315,"سيت منيو ٤":475,"اوبن بوفيه":600},
  servicePct:15, memberMealOff:15, kgPrice:80,
  extras:[{k:"c3",n:"تورتة ٣ دور",p:2300},{k:"c5",n:"تورتة ٥ دور",p:2950},{k:"cf",n:"تورتة شو فاكهة",p:2300},{k:"cs",n:"تورتة شو شموع",p:2000},{k:"ph",n:"مصور فوتوغرافر",p:3000},{k:"wb",n:"ويلكم بورد",p:2000},{k:"zd",n:"زفة دمياطي",p:3000},{k:"zk",n:"زفة دبكة",p:6000},{k:"sb",n:"سويت تجهيز عروسة",p:2500},{k:"gr",n:"غرفة تجهيز",p:2000},{k:"ht",n:"سويت إقامة بالفندق (٢٠٠٠ لليلة)",p:2000,q:1,ph:"عدد الليالي"},{k:"mo",n:"مأذون من الخارج",p:1000},{k:"mm",n:"مأذون من المكتب (اكتب المبلغ)",m:1},{k:"fs",n:"فاير شو ٤ سبارك",p:4000,q:1},{k:"en",n:"رسوم دخول أي بند من الخارج",p:1000,q:1}]
