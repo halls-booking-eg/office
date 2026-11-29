@@ -82,7 +82,7 @@ const firebaseConfig={
 const EMAIL_SUFFIX="@halls.app"; // اسم المستخدم + اللاحقة دي = الإيميل في Firebase
 /* =============================================== */
 
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{experimentalForceLongPolling:true,useFetchStreams:false});
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{experimentalForceLongPolling:true,useFetchStreams:false},"default");
 const HALLS=["الأميرة","الأميرة جاردن","نارا","مطعم الفندق"];
 const BUFFETS=["بوفيه مفتوح","بوفيه ملكي","عشاء على الترابيزة","مشروبات وحلويات فقط"];
 const ST={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
