@@ -158,16 +158,17 @@ function chips(){
 }
 function render(){
   chips();
-  const rows=all.filter(b=>filter==="all"||b.status===filter).sort((a,b)=>a.date<b.date?-1:1);
+  const rows=all.filter(b=>b.status!=="deleted"&&(filter==="all"||b.status===filter)).sort((a,b)=>a.date<b.date?-1:1);
   if(!rows.length){$("cards").innerHTML='<div class="empty">لا توجد حجوزات</div>';return}
   $("cards").innerHTML=rows.map(b=>{
     const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
+    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div>`:"";
     return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
 <div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
 <div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
 ${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
 <div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
-<div class="mu">سجّله: ${esc(b.by)}</div>${act}</div>`;
+<div class="mu">سجّله: ${esc(b.by)}</div>${act}${b.status!=="rejected"?mact:""}</div>`;
   }).join("");
 }
 $("chips").onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;render()}};
@@ -175,6 +176,17 @@ $("cards").onclick=async e=>{
   const a=e.target.dataset.a,id=e.target.dataset.id;
   if(!a)return;
   const b=all.find(x=>x.id===id);
+  if(a==="edit"){startEdit(b);return}
+  if(a==="delete"){
+    if(!confirm("متأكد إنك عايز تحذف الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
+    try{
+      const batch=writeBatch(db);
+      batch.update(doc(db,"bookings",id),{status:"deleted"});
+      batch.delete(doc(db,"slots",slotId(b.hall,b.date)));
+      await batch.commit();
+    }catch(err){alert("تعذّر الحذف.")}
+    return;
+  }
   try{
     const batch=writeBatch(db);
     batch.update(doc(db,"bookings",id),{status:a});
@@ -187,9 +199,25 @@ function tab(n){
   $("list").hidden=n!==1;$("form").hidden=n!==2;
   $("t1").className=n===1?"on":"";$("t2").className=n===2?"on":"";
 }
-$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+function resetForm(){
+  editId=null;
+  ["client","phone","date","details","reqs","total","paid"].forEach(i=>$(i).value="");
+  $("err").innerHTML="";$("avail").innerHTML="";calc();
+  $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
+  $("t2").textContent="+ حجز جديد";
+}
+function startEdit(b){
+  resetForm();editId=b.id;
+  $("client").value=b.client;$("phone").value=b.phone;$("hall").value=b.hall;$("date").value=b.date;
+  $("details").value=b.details||"";$("reqs").value=b.reqs||"";$("buffet").value=b.buffet;
+  $("total").value=b.total;$("paid").value=b.paid;calc();checkAvail();
+  $("save").textContent="حفظ التعديلات";$("t2").textContent="✎ تعديل حجز";
+  tab(2);window.scrollTo(0,0);
+}
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>{if(editId)resetForm();tab(2)};
 
-const taken=(h,d)=>all.some(b=>b.hall===h&&b.date===d&&b.status!=="rejected");
+let editId=null;
+const taken=(h,d)=>all.some(b=>b.id!==editId&&b.hall===h&&b.date===d&&b.status!=="rejected"&&b.status!=="deleted");
 function checkAvail(){
   const h=$("hall").value,d=$("date").value;
   $("avail").innerHTML=!d?"":taken(h,d)?'<div class="msg er">⛔ القاعة دي محجوزة في اليوم ده</div>':'<div class="msg ok">✔ القاعة متاحة في اليوم ده</div>';
@@ -206,6 +234,22 @@ $("save").onclick=async()=>{
   if(v.paid>v.total)return er("المدفوع أكبر من السعر الكلي.");
   if(taken(v.hall,v.date))return er("القاعة دي محجوزة في اليوم ده");
   $("save").disabled=true;
+  if(editId){
+    try{
+      const id=editId,old=all.find(x=>x.id===id),ref=doc(db,"bookings",id);
+      const oldSlot=doc(db,"slots",slotId(old.hall,old.date)),newSlot=doc(db,"slots",slotId(v.hall,v.date));
+      const moved=oldSlot.path!==newSlot.path;
+      await runTransaction(db,async tx=>{
+        if(moved&&(await tx.get(newSlot)).exists())throw "taken";
+        if(moved){tx.delete(oldSlot);tx.set(newSlot,{bookingId:id})}
+        tx.update(ref,v);
+      });
+      resetForm();tab(1);render();
+    }catch(e){
+      er(e==="taken"?"القاعة دي محجوزة في اليوم ده":"تعذّر حفظ التعديل، حاول تاني. ("+(e&&e.code||"")+")");
+    }
+    $("save").disabled=false;return;
+  }
   try{
     const ref=doc(collection(db,"bookings")),slot=doc(db,"slots",slotId(v.hall,v.date));
     await runTransaction(db,async tx=>{
