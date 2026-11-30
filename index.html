@@ -186,6 +186,137 @@ window.expReport=function(list,title,sub){
 })();
 </script>
 <script>
+/* ===== ملف حجز أنيق (PDF حقيقي) + مشاركة واتساب ===== */
+window.bookingPDF=async function(b){
+  const W=1240,MH=3200,cv=document.createElement("canvas");cv.width=W;cv.height=MH;
+  const x=cv.getContext("2d");
+  const FF='"Cairo","Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif';
+  try{await Promise.race([document.fonts.load("700 30px Cairo"),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  const n=v=>Number(v).toLocaleString("ar-EG");
+  const MAR="#6b1d3f",MAR2="#a63a68",GOLD="#c9a24b",INK="#2a2420",MUT="#8a8178",LINE="#e8dfd2";
+  const font=(sz,w)=>x.font=(w||400)+" "+sz+"px "+FF;
+  x.direction="rtl";x.textBaseline="alphabetic";
+  const R=W-90,L=90;
+  const T=(t,px,py,sz,col,w,al)=>{font(sz,w);x.fillStyle=col;x.textAlign=al||"right";x.fillText(String(t),px,py)};
+  const wrap=(t,maxw,sz,w)=>{font(sz,w);const words=String(t).split(/\s+/),ls=[];let c="";words.forEach(wd=>{const tt=c?c+" "+wd:wd;if(x.measureText(tt).width>maxw&&c){ls.push(c);c=wd}else c=tt});if(c)ls.push(c);return ls};
+  const rr=(px,py,w,h,r,fill,stroke)=>{x.beginPath();x.roundRect?x.roundRect(px,py,w,h,r):x.rect(px,py,w,h);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke()}};
+  // background
+  x.fillStyle="#fffdf9";x.fillRect(0,0,W,MH);
+  // header
+  const g=x.createLinearGradient(0,0,W,330);g.addColorStop(0,"#4a1230");g.addColorStop(.55,MAR);g.addColorStop(1,MAR2);
+  x.fillStyle=g;x.fillRect(0,0,W,330);
+  x.fillStyle=GOLD;x.fillRect(0,330,W,10);
+  x.fillStyle="#f1d98f";x.fillRect(0,340,W,3);
+  const li=document.querySelector("[data-logo] img");
+  if(li){await new Promise(r=>{if(li.complete)r();else li.onload=r});const lh=230,lw=lh*li.naturalWidth/li.naturalHeight;x.drawImage(li,R-lw,50,lw,lh)}
+  const tx=R-250;
+  T("دار القوات الجوية",tx,150,62,"#fff",800);
+  T("نادي النسور",tx,215,40,"#f1d98f",600);
+  T("مكتب الحجوزات",tx,268,30,"rgba(255,255,255,.8)",400);
+  // title block (left side)
+  const ref=(b.id||"").slice(-6).toUpperCase();
+  T("تأكيد حجز",L,140,54,"#f1d98f",800,"left");
+  T("رقم مرجعي: "+ref,L,196,28,"rgba(255,255,255,.85)",400,"left");
+  T("تاريخ الإصدار: "+new Date().toLocaleDateString("ar-EG",{year:"numeric",month:"long",day:"numeric"}),L,240,26,"rgba(255,255,255,.7)",400,"left");
+  let y=400;
+  // status chip
+  const st=({approved:"مثبت",pending:"بانتظار الموافقة",rejected:"مرفوض"})[b.status]||b.status;
+  const sc=b.status==="approved"?"#1f7a4d":b.status==="rejected"?"#b3261e":"#b57a00";
+  font(30,700);const sw=x.measureText(st).width+60;
+  rr(R-sw,y,sw,56,28,sc);T(st,R-sw/2,y+39,30,"#fff",700,"center");
+  // section title helper
+  const sec=(t)=>{y+=100;T(t,R,y,38,MAR,800);x.fillStyle=GOLD;x.fillRect(R-80,y+14,80,5);x.fillStyle=LINE;x.fillRect(L,y+16,R-L-90,2);y+=30};
+  sec("بيانات الحجز");
+  let d="";try{d=new Date(b.date+"T12:00:00").toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}catch(e){d=b.date}
+  const rows=[["المتعاقد",b.client],["العريس",b.groom],["العروسة",b.bride],["رقم التليفون",b.phone],["القاعة",b.hall],["تاريخ الحجز",d],["عدد الضيوف",b.guests?n(b.guests):""],["نوع البوفيه",b.buffet],["التفاصيل",b.details],["الطلبات المطلوبة",b.reqs]].filter(r=>r[1]);
+  rows.forEach((r,i)=>{
+    const ls=wrap(r[1],660,34,700),h=Math.max(70,ls.length*48+22);
+    if(i%2===0)rr(L,y,R-L,h,14,"#faf5ec");
+    T(r[0],R-24,y+46,30,MUT,400);
+    ls.forEach((ln,k)=>T(ln,R-360,y+46+k*48,34,INK,700,"right"));
+    y+=h;
+  });
+  // accounts
+  sec("الحساب");
+  let br=null;
+  try{if(b.guests&&!b.manual&&window.priceCalc){br=window.priceCalc({hall:b.hall,g:b.guests,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins});if(Math.round(br.total)!==Math.round(b.total))br=null}}catch(e){br=null}
+  if(br){
+    br.lines.forEach((l,i)=>{
+      const h=64;if(i%2===0)rr(L,y,R-L,h,12,"#faf5ec");
+      let lab=l.l;if(l.q)lab+="  ("+n(l.q)+" × "+n(l.u)+")";
+      T(lab,R-24,y+43,30,l.a<0?"#b3261e":INK,400);
+      T(n(Math.abs(l.a))+" ج.م",L+24,y+43,32,l.a<0?"#b3261e":INK,700,"left");
+      y+=h;
+    });
+  }
+  y+=30;
+  // totals box
+  const rem=(+b.total||0)-(+b.paid||0);
+  const bx=(label,val,col,big,hl)=>{
+    const h=big?130:96;rr(L,y,R-L,h,22,hl?MAR:"#faf5ec",hl?null:GOLD);
+    T(label,R-40,y+(big?78:62),big?42:34,hl?"#f1d98f":MUT,700);
+    T(n(val)+" ج.م",L+40,y+(big?86:66),big?60:42,hl?"#fff":col,800,"left");y+=h+18};
+  bx("الإجمالي",b.total,INK,true,false);
+  bx("المدفوع",b.paid,"#1f7a4d",false,false);
+  bx("المتبقي",rem,"#fff",true,true);
+  // footer
+  y+=40;x.fillStyle=GOLD;x.fillRect(L,y,R-L,4);y+=70;
+  T("نشكركم لثقتكم في دار القوات الجوية",W/2,y,34,MAR,700,"center");
+  T("نتمنى لكم مناسبة سعيدة",W/2,y+54,28,MUT,400,"center");
+  y+=100;
+  const H=Math.max(1754,Math.ceil(y+30));
+  const out=document.createElement("canvas");out.width=W;out.height=H;
+  const ox=out.getContext("2d");ox.fillStyle="#fffdf9";ox.fillRect(0,0,W,H);ox.drawImage(cv,0,0);
+  const url=out.toDataURL("image/jpeg",.92);
+  const bin=atob(url.split(",")[1]),jpg=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)jpg[i]=bin.charCodeAt(i);
+  const pw=595.28,ph=+(H*595.28/W).toFixed(2);
+  const enc=s=>new TextEncoder().encode(s),parts=[],offs=[];let pos=0;
+  const push=u=>{parts.push(u);pos+=u.length};
+  const obj=(i,body)=>{offs[i]=pos;push(enc(i+" 0 obj\n"));push(typeof body==="string"?enc(body):body);push(enc("\nendobj\n"))};
+  push(enc("%PDF-1.4\n"));
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+  const head=enc("<< /Type /XObject /Subtype /Image /Width "+W+" /Height "+H+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpg.length+" >>\nstream\n");
+  const tail=enc("\nendstream");
+  const im=new Uint8Array(head.length+jpg.length+tail.length);im.set(head,0);im.set(jpg,head.length);im.set(tail,head.length+jpg.length);
+  obj(4,im);
+  const cs="q "+pw+" 0 0 "+ph+" 0 0 cm /Im0 Do Q";
+  obj(5,"<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream");
+  const xr=pos;let t="xref\n0 6\n0000000000 65535 f \n";for(let i=1;i<=5;i++)t+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+  t+="trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";push(enc(t));
+  const blob=new Blob(parts,{type:"application/pdf"});
+  return {blob:blob,preview:url,name:"حجز_"+(b.client||"")+"_"+b.date+".pdf",ref:ref,rem:rem};
+};
+window.bookingSummary=function(b){
+  const n=v=>Number(v).toLocaleString("ar-EG");
+  return "دار القوات الجوية - نادي النسور\nتأكيد حجز\nالمتعاقد: "+b.client+"\nالقاعة: "+b.hall+"\nالتاريخ: "+b.date+"\nالإجمالي: "+n(b.total)+" ج.م\nالمدفوع: "+n(b.paid)+" ج.م\nالمتبقي: "+n((+b.total||0)-(+b.paid||0))+" ج.م";
+};
+window.expBooking=async function(b){
+  let el=document.getElementById("rep");
+  if(!el){el=document.createElement("div");el.id="rep";document.body.appendChild(el)}
+  el.innerHTML='<div class="bar"><button id="rclose">إغلاق</button></div><div style="text-align:center;padding:40px 10px">جاري تجهيز الملف…</div>';
+  el.style.display="block";window.scrollTo(0,0);
+  document.getElementById("rclose").onclick=()=>{el.style.display="none"};
+  let r;try{r=await window.bookingPDF(b)}catch(e){el.innerHTML='<div class="bar"><button id="rclose">إغلاق</button></div><div style="padding:30px">تعذّر تجهيز الملف على المتصفح ده.</div>';document.getElementById("rclose").onclick=()=>{el.style.display="none"};return}
+  const file=new File([r.blob],r.name,{type:"application/pdf"});
+  el.innerHTML='<div class="bar"><button id="rwa" style="background:#1f7a4d">🟢 واتساب</button><button id="rdl">⬇ تحميل PDF</button><button id="rclose">إغلاق</button></div><div id="rnote" style="font-size:13px;color:#555;margin:0 0 8px"></div><img id="rimg" alt="" style="width:100%;border:1px solid #ddd;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)" src="'+r.preview+'">';
+  const note=document.getElementById("rnote");
+  const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=r.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
+  document.getElementById("rdl").onclick=dl;
+  document.getElementById("rclose").onclick=()=>{el.style.display="none"};
+  document.getElementById("rwa").onclick=async()=>{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:"تأكيد حجز",text:window.bookingSummary(b)});return}catch(e){if(e&&e.name==="AbortError")return}
+    }
+    dl();
+    let ph=String(b.phone||"").replace(/\D/g,"");if(ph.startsWith("00"))ph=ph.slice(2);else if(ph.startsWith("0"))ph="20"+ph.slice(1);
+    note.textContent="المتصفح ده مابيشاركش الملف مباشرة. الملف اتحمّل: افتح واتساب وارفقه في المحادثة.";
+    window.open("https://wa.me/"+ph+"?text="+encodeURIComponent(window.bookingSummary(b)),"_blank");
+  };
+};
+</script>
+<script>
 /* ===== قواعد التسعير: عدّل الأرقام هنا بس ===== */
 window.PRICING={
  halls:{"الأميرة":{base:40000,incl:100,extra:50,min:100,max:320},"الأميرة جاردن":{base:30000,incl:100,extra:100,min:100,max:500},"ماتروشكا":{base:20000,incl:100,extra:100,min:100,max:400},"نارا":{base:20000,incl:100,extra:50,min:50,max:150}},
@@ -330,7 +461,7 @@ function render(){
     const eb=(isMgr()&&b.editedBy&&!b.editSeen)?`<div class="msg er" style="background:#fff3cd;color:#7a5b00"><b>🔔 معدّل بواسطة ${esc(b.editedBy)} ${tfmt(b.editedAt)}</b>${((b.editLog||[]).slice(-1)[0]||{ch:[]}).ch.map(c=>`<div class="mu">• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}<div class="act"><button style="background:#7a5b00" data-a="seen" data-id="${b.id}">✔ تم الاطلاع</button></div></div>`:"";
     const hist=(isMgr()&&(b.editLog||[]).length)?`<details class="mu"><summary>سجل التعديلات (${fmt(b.editLog.length)})</summary>${b.editLog.slice().reverse().map(l=>`<div style="margin:4px 0"><b>${esc(l.by)}</b> ${tfmt(l.at)}${l.ch.map(c=>`<div>• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}</div>`).join("")}</details>`:"";
     const sact=(!isMgr()&&(b.status==="pending"||b.status==="approved"))?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button></div>`:"";
-    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📄 PDF</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
+    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📄 PDF / واتساب</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
     return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
 <div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
 ${(b.groom||b.bride)?`<div class="mu">🤵 ${esc(b.groom||"-")} | 👰 ${esc(b.bride||"-")}</div>`:""}
@@ -347,7 +478,7 @@ $("cards").onclick=async e=>{
   const b=all.find(x=>x.id===id);
   if(a==="edit"){startEdit(b);return}
   if(a==="seen"){try{await updateDoc(doc(db,"bookings",id),{editSeen:true})}catch(err){alert("تعذّر التسجيل.")}return}
-  if(a==="xpdf"){expReport([b],"حجز: "+b.client,b.hall+" - "+b.date);return}
+  if(a==="xpdf"){expBooking(b);return}
   if(a==="xxl"){window.__share=true;expCSV([b],"حجز_"+b.client+"_"+b.date);return}
   if(a==="delete"){
     if(!confirm("متأكد إنك عايز تحذف الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
