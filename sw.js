@@ -36,7 +36,7 @@ self.addEventListener("fetch",e=>{
   if(req.mode==="navigate"){
     e.respondWith((async()=>{
       try{
-        const r=await fetch(req);
+        const r=await fetch(req,{cache:"no-store"});
         const c=await caches.open(V);
         c.put("./index.html",r.clone()).catch(()=>{});
         return r;
