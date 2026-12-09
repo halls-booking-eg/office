@@ -751,34 +751,40 @@ const onAct=async e=>{
     }catch(err){
       if(isNetErr(err)){
         try{await updateDoc(doc(db,"bookings",id),{status:"deleted"});padd(id);toast("📴 اتحذف من على الجهاز — هيترفع لوحده أول ما النت يرجع.")}
-        catch(e2){alert("تعذّر الحذف.")}
-      }else alert("تعذّر الحذف.");
+        catch(e2){alert("تعذّر الحذف. ("+((e2&&e2.code)||e2)+")")}
+      }else alert("تعذّر الحذف. ("+((err&&err.code)||err)+")");
     }
     return;
   }
   if(a==="approved"||a==="rejected"){
+    const others=all.filter(x=>x.id!==id&&x.hall===b.hall&&x.date===b.date&&x.status!=="rejected"&&x.status!=="deleted");
+    if(a==="approved"&&others.length&&!confirm("القاعة "+b.hall+" محجوزة في اليوم ده لحجز تاني ("+others[0].client+"). أعتمد الحجز ده وألغي التاني؟"))return;
+    let err=null;
     try{
-      if(a==="approved"){
-        await runTransaction(db,async tx=>{
-          const slot=doc(db,"slots",slotId(b.hall,b.date));
-          const s=await tx.get(slot);
-          if(s.exists()&&s.data().bookingId&&s.data().bookingId!==id)throw "taken";
+      await runTransaction(db,async tx=>{
+        const slot=doc(db,"slots",slotId(b.hall,b.date));
+        const s=await tx.get(slot);
+        if(a==="approved"){
+          if(s.exists()&&s.data().bookingId&&s.data().bookingId!==id&&!others.length)throw "taken";
           tx.set(slot,{bookingId:id});
-          tx.update(doc(db,"bookings",id),{status:"approved"});
-        });
-      }else{
-        await runTransaction(db,async tx=>{
-          const slot=doc(db,"slots",slotId(b.hall,b.date));
-          const s=await tx.get(slot);
-          if(s.exists()&&s.data().bookingId===id)tx.delete(slot);
-          tx.update(doc(db,"bookings",id),{status:"rejected"});
-        });
-      }
-    }catch(err){
+          others.forEach(o=>tx.update(doc(db,"bookings",o.id),{status:"rejected"}));
+        }else if(s.exists()&&s.data().bookingId===id)tx.delete(slot);
+        tx.update(doc(db,"bookings",id),{status:a});
+      });
+    }catch(e){err=e}
+    if(err){
+      const taken=(err==="taken")||(err&&err.message==="taken");
+      if(taken){alert("القاعة دي محجوزة في اليوم ده لحجز تاني. بص على فلتر التعارضات.");return}
       if(isNetErr(err)){
         try{await updateDoc(doc(db,"bookings",id),{status:a});padd(id);toast("📴 اتسجل على الجهاز — هيترفع لوحده أول ما النت يرجع.")}
-        catch(e2){alert("تعذّر تنفيذ العملية.")}
-      }else alert(err==="taken"?"القاعة دي محجوزة في اليوم ده لحجز تاني. بص على فلتر التعارضات.":"تعذّر تنفيذ العملية.");
+        catch(e2){alert("تعذّر تنفيذ العملية. ("+((e2&&e2.code)||e2)+")")}
+        return;
+      }
+      try{
+        await updateDoc(doc(db,"bookings",id),{status:a});
+        if(a==="approved"){try{await setDoc(doc(db,"slots",slotId(b.hall,b.date)),{bookingId:id},{merge:true})}catch(e3){}}
+        toast(a==="approved"?"✅ اتثبت الحجز":"اترفض الحجز");
+      }catch(e2){alert("تعذّر تنفيذ العملية. ("+((e2&&e2.code)||e2||(err&&err.code)||err)+")")}
     }
     return;
   }
