@@ -711,13 +711,13 @@ $("chips").onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;render()}};
 const onAct=async e=>{
   const a=e.target.dataset.a,id=e.target.dataset.id;
   if(!a)return;
+  if(a==="newday"){closeSheet();resetForm();$("date").value=e.target.dataset.d||"";tab(2);window.scrollTo(0,0);return}
   const b=all.find(x=>x.id===id);
   if(!b)return;
   if(a==="edit"){closeSheet();startEdit(b);return}
   if(a==="seen"){try{await updateDoc(doc(db,"bookings",id),{editSeen:true})}catch(err){alert("تعذّر التسجيل.")}return}
   if(a==="xpdf"){expBooking(b);return}
   if(a==="print"){expBooking(b,{print:true});return}
-  if(a==="newday"){closeSheet();resetForm();$("date").value=e.target.dataset.d;tab(2);window.scrollTo(0,0);return}
   if(a==="xxl"){window.__share=true;expCSV([b],"حجز_"+b.client+"_"+b.date);return}
   if(a==="fixdrop"){
     if(!confirm("تلغي الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
@@ -809,8 +809,8 @@ function startEdit(b){
   $("save").textContent=isMgr()?"حفظ التعديلات":"حفظ التعديلات (المدير هيتنبه)";$("t2").textContent="✎ تعديل حجز";
   tab(2);window.scrollTo(0,0);
 }
-$("t3").onclick=()=>{if(editId)resetForm();tab(3)};
-$("t1").onclick=()=>tab(1);$("t2").onclick=()=>{if(editId)resetForm();tab(2)};
+$("t3").onclick=()=>{if(editId)resetForm();tab(3);window.scrollTo(0,0)};
+$("t1").onclick=()=>{tab(1);window.scrollTo(0,0)};$("t2").onclick=()=>{if(editId)resetForm();tab(2);window.scrollTo(0,0)};
 
 
 function xlist(){
