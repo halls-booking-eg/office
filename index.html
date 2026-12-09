@@ -306,7 +306,8 @@ window.bookingPDF=async function(b){
   let lines=(br&&br.lines?br.lines.slice():[]);
   const sum=lines.reduce((s,l)=>s+(+l.a||0),0);
   const diff=Math.round((+b.total||0)-Math.round(sum));
-  if(diff!==0)lines.push({l:"تسوية على الحساب",a:diff});
+  if(diff>0)lines.push({l:"تعديل متفق عليه",a:diff});
+  else if(diff<0)lines.push({l:"خصم",a:diff});
   if(!lines.length)lines.push({l:"قيمة الحجز",a:+b.total||0});
   const cA=L+24,cU=L+340,cQ=L+580;
   rr(L,y,R-L,64,12,MAR);
