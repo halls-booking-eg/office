@@ -102,6 +102,52 @@ select:focus,input:focus,textarea:focus{outline:0;border-color:var(--pr2);box-sh
 #note .n{margin:8px 0;padding:9px 12px;border-radius:10px;background:var(--wab);color:var(--wa);font-size:13px;text-align:center}
 .b-sync{background:#e8e3da;color:#6d675f}.b-conf{background:#fde3e1;color:#b3261e;font-weight:700}
 </style>
+<style>
+/*CAL_CSS_START*/
+#calbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
+#calbar .ylab{font-size:13px;color:var(--mu);font-weight:700}
+#calbar .yctl{display:flex;align-items:center;gap:6px}
+#calbar .yctl b{font-size:16px;color:var(--pr);min-width:46px;text-align:center}
+#calbar .yctl button{width:32px;height:32px;padding:0;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--pr);font-weight:800;font-size:16px;line-height:1}
+#calbar .tbtn{width:auto;padding:6px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--pr);font-weight:800;font-size:13px}
+#mstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:2px 0 8px}
+#mstrip button{width:100%;border:1px solid var(--bd);background:var(--card);border-radius:12px;padding:7px 4px;font-size:12.5px;font-weight:700;color:var(--mu);white-space:nowrap;font-family:inherit;cursor:pointer;line-height:1.25}
+#mstrip button.on{background:linear-gradient(135deg,var(--pr),var(--pr2));color:#fff;border-color:transparent}
+#mstrip button b{display:block;margin:1px auto 0;width:fit-content;background:rgba(0,0,0,.08);border-radius:99px;padding:0 6px;font-size:11px}
+#mstrip button.on b{background:rgba(255,255,255,.3)}
+#calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
+#mtitle{font-size:18px;font-weight:800;color:var(--pr)}
+#calhead button{width:38px;height:34px;padding:0;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--pr);font-size:18px;font-weight:800;line-height:1;cursor:pointer}
+#calwd{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 4px}
+#calwd div{text-align:center;font-size:11px;font-weight:700;color:var(--mu)}
+#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#grid .d{min-width:0;min-height:64px;border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:3px 2px;display:flex;flex-direction:column;gap:2px;overflow:hidden;cursor:pointer}
+#grid .d.bl{border:0;background:transparent;cursor:default;min-height:0}
+#grid .d.has{border-color:var(--pr2);box-shadow:0 2px 8px rgba(107,29,63,.12)}
+#grid .d.today{outline:2px solid var(--gold);outline-offset:-2px}
+#grid .dn{font-size:12px;font-weight:800;color:var(--mu);line-height:1.1;text-align:center}
+#grid .d.has .dn,#grid .d.today .dn{color:var(--pr)}
+.bk{border-radius:6px;padding:1px 3px;border-inline-start:3px solid var(--bd);background:var(--bg);min-width:0}
+.bk .bh{display:block;font-size:9.5px;font-weight:800;color:var(--pr);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.bk .bm{display:block;font-size:9px;color:var(--mu);white-space:nowrap;overflow:hidden;line-height:1.35;letter-spacing:-.2px}
+.bk.ok{border-inline-start-color:var(--ok);background:var(--okb)}
+.bk.pd{border-inline-start-color:#e0a21f;background:var(--wab)}
+.bk.rj{border-inline-start-color:var(--er);background:var(--erb);opacity:.8}
+.bk.cf{border-inline-start-style:double;border-inline-start-width:5px}
+#callegend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:12px 0 6px;font-size:12px;color:var(--mu)}
+#callegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px}
+#sheet{position:fixed;inset:0;z-index:80;background:rgba(25,10,18,.5);display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+#sheet .sbox{background:var(--bg);width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 20px);box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+#sheet .sbar{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:var(--bg);padding:2px 0 8px;z-index:2}
+#sheet .sttl{font-weight:800;color:var(--pr);font-size:16px}
+#sheet .sbar button{width:36px;height:36px;flex:0 0 auto;padding:0;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--pr);font-size:16px;font-weight:800;cursor:pointer}
+#sheet .card{margin-bottom:10px}
+body.noscroll{overflow:hidden}
+@media print{#rep img{width:100%;height:auto}}
+/*CAL_CSS_END*/
+
+</style>
 </head>
 <body>
 <div id="offb" hidden>📴 مفيش إنترنت — البرنامج شغال، وأي حجز بتسجله بيتحفظ على الجهاز وهيتزامن لوحده أول ما النت يرجع.</div>
@@ -118,8 +164,15 @@ select:focus,input:focus,textarea:focus{outline:0;border-color:var(--pr2);box-sh
 
 <section id="app" hidden>
 <div class="hero"><div class="brand"><div><div class="ttl">مكتب الحفلات</div></div></div><div class="who"><h1 id="hi"></h1><button id="out">خروج</button></div></div>
-<div class="tabs"><button id="t1" class="on">الحجوزات</button><button id="t2">+ حجز جديد</button><button id="t3" style="display:none">📤 تصدير</button></div>
-<div id="list"><div id="note"></div><div class="chips" id="chips"></div><div id="cards"></div></div>
+<div class="tabs"><button id="t1" class="on">📅 الحجوزات</button><button id="t2">+ حجز جديد</button><button id="t3" style="display:none">📤 تصدير</button></div>
+<div id="list"><div id="note"></div><div class="chips" id="chips"></div>
+<div id="calbar"><div class="ylab">السنة</div><div class="yctl"><button id="yprev" aria-label="السنة السابقة">›</button><b id="ynow"></b><button id="ynext" aria-label="السنة الجاية">‹</button></div><button id="ctoday" class="tbtn">اليوم</button></div>
+<div id="mstrip"></div>
+<div id="calhead"><button id="mprev" aria-label="الشهر السابق">›</button><div id="mtitle"></div><button id="mnext" aria-label="الشهر الجاي">‹</button></div>
+<div id="calwd"></div>
+<div id="grid"></div>
+<div id="callegend"><span><i style="background:var(--ok)"></i>مثبت</span><span><i style="background:#e0a21f"></i>بانتظار الموافقة</span><span><i style="background:var(--er)"></i>مرفوض / تعارض</span></div>
+</div>
 <div id="exp" hidden>
 <h1>تصدير الحجوزات</h1>
 <label>من تاريخ</label><input id="xfrom" type="date">
@@ -156,6 +209,7 @@ select:focus,input:focus,textarea:focus{outline:0;border-color:var(--pr2);box-sh
 <button class="btn" id="save">إرسال الحجز للمدير</button>
 </div>
 </section>
+<div id="sheet" hidden><div class="sbox"><div class="sbar"><div class="sttl" id="sttl"></div><button id="shclose" aria-label="إغلاق">✕</button></div><div id="shbody"></div></div></div>
 
 <script>
 (function(){
@@ -301,7 +355,7 @@ window.bookingSummary=function(b){
   const n=v=>Number(v).toLocaleString("ar-EG");
   return "مكتب الحفلات\nتأكيد حجز\nالمتعاقد: "+b.client+"\nالقاعة: "+b.hall+"\nالتاريخ: "+b.date+"\nالإجمالي: "+n(b.total)+" ج.م\nالمدفوع: "+n(b.paid)+" ج.م\nالمتبقي: "+n((+b.total||0)-(+b.paid||0))+" ج.م";
 };
-window.expBooking=async function(b){
+window.expBooking=async function(b,opt){
   let el=document.getElementById("rep");
   if(!el){el=document.createElement("div");el.id="rep";document.body.appendChild(el)}
   el.innerHTML='<div class="bar"><button id="rclose">إغلاق</button></div><div style="text-align:center;padding:40px 10px">جاري تجهيز الملف…</div>';
@@ -309,10 +363,12 @@ window.expBooking=async function(b){
   document.getElementById("rclose").onclick=()=>{el.style.display="none"};
   let r;try{r=await window.bookingPDF(b)}catch(e){el.innerHTML='<div class="bar"><button id="rclose">إغلاق</button></div><div style="padding:30px">تعذّر تجهيز الملف على المتصفح ده.</div>';document.getElementById("rclose").onclick=()=>{el.style.display="none"};return}
   const file=new File([r.blob],r.name,{type:"application/pdf"});
-  el.innerHTML='<div class="bar"><button id="rwa" style="background:#1f7a4d">🟢 واتساب</button><button id="rdl">⬇ تحميل PDF</button><button id="rclose">إغلاق</button></div><div id="rnote" style="font-size:13px;color:#555;margin:0 0 8px"></div><img id="rimg" alt="" style="width:100%;border:1px solid #ddd;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)" src="'+r.preview+'">';
+  el.innerHTML='<div class="bar"><button id="rwa" style="background:#1f7a4d">🟢 واتساب</button><button id="rpr">🖨 طباعة</button><button id="rdl">⬇ تحميل PDF</button><button id="rclose">إغلاق</button></div><div id="rnote" style="font-size:13px;color:#555;margin:0 0 8px"></div><img id="rimg" alt="" style="width:100%;border:1px solid #ddd;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)" src="'+r.preview+'">';
   const note=document.getElementById("rnote");
   const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=r.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
   document.getElementById("rdl").onclick=dl;
+  document.getElementById("rpr").onclick=()=>window.print();
+  if(opt&&opt.print)setTimeout(()=>window.print(),500);
   document.getElementById("rclose").onclick=()=>{el.style.display="none"};
   document.getElementById("rwa").onclick=async()=>{
     if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -451,82 +507,92 @@ async function reconcile(){
             const slot=doc(db,"slots",slotId(b.hall,b.date));
             const so=await tx.get(slot);
             if(so.exists()&&so.data().bookingId===id)tx.delete(slot);
-          });
-          pdel(id);
-        }catch(e){break}
-        continue;
-      }
-      const slot=doc(db,"slots",slotId(b.hall,b.date));
-      let holder="";
-      try{const sn=await getDoc(slot);holder=sn.exists()?(sn.data().bookingId||""):""}
-      catch(e){break}
-      if(holder&&holder!==id){pdel(id);continue}
-      try{
-        await runTransaction(db,async tx=>{
-          const s2=await tx.get(slot);
-          const h2=s2.exists()?(s2.data().bookingId||""):"";
-          if(h2&&h2!==id)throw "conflict";
-          if(b.oldSlot&&slotId(b.oldSlot.hall,b.oldSlot.date)!==slotId(b.hall,b.date)){
-            const os=doc(db,"slots",slotId(b.oldSlot.hall,b.oldSlot.date));
-            const so=await tx.get(os);
-            if(so.exists()&&so.data().bookingId===id)tx.delete(os);
-          }
-          tx.set(slot,{bookingId:id});
-          tx.update(doc(db,"bookings",id),{oldSlot:null});
-        });
-        pdel(id);
-      }catch(e){break}
-    }
-  }finally{recBusy=false;render()}
+          })/*CAL_JS_START*/
+/* ===== التقويم الشهري ===== */
+const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const WDAYS=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
+const HSHORT={"الأميرة":"الأميرة","الأميرة جاردن":"جاردن","نارا":"نارا","ماتروشكا":"ماترو"};
+const BSHORT={"هاي تي ١":"هاي١","هاي تي ٢":"هاي٢","اسناكس":"اسناكس","سيت منيو ١":"سيت١","سيت منيو ٢":"سيت٢","سيت منيو ٣":"سيت٣","سيت منيو ٤":"سيت٤","اوبن بوفيه":"اوبن"};
+const shl=(m,k)=>esc(m[k]||k||"");
+const p2=n=>String(n).padStart(2,"0");
+const dsOf=(y,m,d)=>y+"-"+p2(m+1)+"-"+p2(d);
+const NOW0=new Date();
+let calY=NOW0.getFullYear(),calM=NOW0.getMonth(),openDay=null;
+
+function visRows(){
+  const cmap=conflictMap();
+  return all.filter(b=>b.status!=="deleted"&&(filter==="all"||(filter==="edited"?newEdit(b):filter==="conf"?!!cmap[b.id]:b.status===filter)));
 }
+function cardHTML(b,cmap){
 
-onAuthStateChanged(auth,async u=>{
-  if(unsub){unsub();unsub=null}
-  if(!u){me=null;try{localStorage.removeItem("mh_me")}catch(e){}$("app").hidden=true;$("login").hidden=false;return}
-  try{
-    let s,last;
-    for(let i=0;i<3;i++){
-      try{s=await getDoc(doc(db,"users",u.uid));last=null;break}
-      catch(er){last=er;if(er&&er.code==="permission-denied")break;if(isNetErr(er))break;await new Promise(r=>setTimeout(r,1500))}
-    }
-    if(last)throw last;
-    if(!s.exists())throw 0;
-    me=s.data();
-    try{localStorage.setItem("mh_me",JSON.stringify(me))}catch(e){}
-  }catch(e){
-    const c=e&&e.code||"no-user-doc";
-    if(isNetErr(e)){
-      let cached=null;try{cached=JSON.parse(localStorage.getItem("mh_me")||"null")}catch(x){}
-      if(cached&&cached.name){me=cached}
-      else{$("lerr").innerHTML='<div class="msg er">مفيش نت ومفيش بيانات محفوظة على الجهاز. افتح البرنامج مرة واحدة والنت شغال.</div>';return}
-    }else{
-      $("lerr").innerHTML='<div class="msg er">'+(c==="permission-denied"?"مفيش صلاحية لقراءة بيانات الحساب (Rules).":c==="unavailable"?"مش قادر يوصل لقاعدة البيانات. اتأكد من النت وحاول تاني.":"الحساب ده مش مفعّل (مفيش مستند للمستخدم). كلّم المدير.")+' <small dir="ltr">('+c+')</small></div>';
-      signOut(auth);return;
-    }
+    const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
+    const eb=(isMgr()&&b.editedBy&&!b.editSeen)?`<div class="msg er" style="background:#fff3cd;color:#7a5b00"><b>🔔 معدّل بواسطة ${esc(b.editedBy)} ${tfmt(b.editedAt)}</b>${((b.editLog||[]).slice(-1)[0]||{ch:[]}).ch.map(c=>`<div class="mu">• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}<div class="act"><button style="background:#7a5b00" data-a="seen" data-id="${b.id}">✔ تم الاطلاع</button></div></div>`:"";
+    const hist=(isMgr()&&(b.editLog||[]).length)?`<details class="mu"><summary>سجل التعديلات (${fmt(b.editLog.length)})</summary>${b.editLog.slice().reverse().map(l=>`<div style="margin:4px 0"><b>${esc(l.by)}</b> ${tfmt(l.at)}${l.ch.map(c=>`<div>• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}</div>`).join("")}</details>`:"";
+    const sact=(!isMgr()&&(b.status==="pending"||b.status==="approved"))?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button></div>`:"";
+    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📤 إرسال</button><button style="background:#6b1d3f" data-a="print" data-id="${b.id}">🖨 طباعة</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
+    const others=cmap[b.id]||[];
+    const syncB=b.__pw?'<span class="badge b-sync">⏳ مستني المزامنة</span>':"";
+    const confB=others.length?'<span class="badge b-conf">⚠ تعارض</span>':"";
+    const cbox=others.length?`<div class="msg er"><b>⚠ تعارض:</b> ${esc(b.hall)} في ${esc(b.date)} متسجلة كمان${others.map(o=>" لـ "+esc(o.client)+" (سجّله "+esc(o.by)+")").join(" و")}.<div class="act">${isMgr()?`<button class="yes" data-a="fixkeep" data-id="${b.id}">✔ اعتماد ده وإلغاء التاني</button><button class="no" data-a="fixdrop" data-id="${b.id}">✖ إلغاء ده</button>`:""}</div></div>`:"";
+    return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
+<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">${syncB}${confB}</div>
+<div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
+${(b.groom||b.bride)?`<div class="mu">🤵 ${esc(b.groom||"-")} | 👰 ${esc(b.bride||"-")}</div>`:""}
+<div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
+${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
+<div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
+<div class="mu">سجّله: ${esc(b.by)}</div>${cbox}${eb}${hist}${act}${sact}${b.status!=="rejected"?mact:""}</div>`;
+}
+function fillSheet(ds){
+  const cmap=conflictMap();
+  const list=all.filter(b=>b.status!=="deleted"&&b.date===ds).sort((a,b)=>HALLS.indexOf(a.hall)-HALLS.indexOf(b.hall));
+  const dt=new Date(ds+"T00:00:00");
+  $("sttl").textContent=isNaN(dt)?ds:dt.toLocaleDateString("ar-EG",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("shbody").innerHTML=(list.length?list.map(b=>cardHTML(b,cmap)).join(""):'<div class="empty">مفيش حجوزات في اليوم ده</div>')+'<button class="btn" data-a="newday" data-d="'+ds+'">＋ حجز جديد في اليوم ده</button>';
+}
+function openSheet(ds){openDay=ds;fillSheet(ds);$("sheet").hidden=false;document.body.classList.add("noscroll")}
+function closeSheet(){if(openDay===null)return;openDay=null;$("sheet").hidden=true;document.body.classList.remove("noscroll")}
+function render(){
+  chips();note("");
+  const cmap=conflictMap();
+  const rows=visRows();
+  const byDate={};
+  rows.forEach(b=>{const k=String(b.date||"");(byDate[k]=byDate[k]||[]).push(b)});
+  const mc=MONTHS.map((mn,i)=>rows.filter(b=>{const d=new Date(String(b.date||"")+"T00:00:00");return !isNaN(d)&&d.getFullYear()===calY&&d.getMonth()===i}).length);
+  $("ynow").textContent=fmt(calY);
+  $("mtitle").textContent=MONTHS[calM]+" "+fmt(calY);
+  $("mstrip").innerHTML=MONTHS.map((mn,i)=>'<button data-m="'+i+'" class="'+(i===calM?"on":"")+'">'+mn+(mc[i]?"<b>"+fmt(mc[i])+"</b>":"")+'</button>').join("");
+  const lead=(new Date(calY,calM,1).getDay()+1)%7;
+  const days=new Date(calY,calM+1,0).getDate();
+  const nw=new Date(),tds=dsOf(nw.getFullYear(),nw.getMonth(),nw.getDate());
+  let html="";
+  for(let i=0;i<lead;i++)html+='<div class="d bl"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=dsOf(calY,calM,d);
+    const list=(byDate[ds]||[]).slice().sort((a,b)=>HALLS.indexOf(a.hall)-HALLS.indexOf(b.hall));
+    const bl=list.map(b=>{
+      const st=b.status==="approved"?"ok":b.status==="pending"?"pd":"rj";
+      const cf=cmap[b.id]?" cf":"";
+      const meta=[b.guests?fmt(b.guests):"",shl(BSHORT,b.buffet)].filter(Boolean).join("·");
+      return '<div class="bk '+st+cf+'"><span class="bh">'+shl(HSHORT,b.hall)+'</span>'+(meta?'<span class="bm">'+meta+'</span>':'')+'</div>';
+    }).join("");
+    html+='<div class="d'+(list.length?" has":"")+(ds===tds?" today":"")+'" data-d="'+ds+'"><div class="dn">'+fmt(d)+'</div>'+bl+'</div>';
   }
-  $("login").hidden=true;$("app").hidden=false;$("lerr").innerHTML="";
-  $("hi").textContent="أهلاً "+me.name+(isMgr()?" (مدير)":"");
-  $("t2").style.display="";$("t3").style.display=isMgr()?"":"none";
-  $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
-  tab(1);
-  unsub=onSnapshot(collection(db,"bookings"),snap=>{
-    all=snap.docs.map(d=>({id:d.id,...d.data(),__pw:d.metadata.hasPendingWrites}));
-    render();checkAvail();note("");
-    if(!isOff()&&pget().length)setTimeout(()=>reconcile(),900);
-  },()=>{
-    if(isOff()){$("cards").innerHTML='<div class="msg er">مفيش نت — بتشوف آخر نسخة محفوظة على الجهاز.</div>'}
-    else $("cards").innerHTML='<div class="msg er">تعذّر تحميل الحجوزات.</div>';
-  });
-});
+  $("grid").innerHTML=html;
+  if(openDay!==null)fillSheet(openDay);
+}
+$("calwd").innerHTML=WDAYS.map(d=>"<div>"+d+"</div>").join("");
+$("mstrip").onclick=e=>{const b=e.target.closest("[data-m]");if(b){calM=+b.dataset.m;render()}};
+$("mprev").onclick=()=>{calM--;if(calM<0){calM=11;calY--}render()};
+$("mnext").onclick=()=>{calM++;if(calM>11){calM=0;calY++}render()};
+$("yprev").onclick=()=>{calY--;render()};
+$("ynext").onclick=()=>{calY++;render()};
+$("ctoday").onclick=()=>{const n=new Date();calY=n.getFullYear();calM=n.getMonth();render()};
+$("grid").onclick=e=>{const c=e.target.closest("[data-d]");if(c&&c.dataset.d)openSheet(c.dataset.d)};
+$("shclose").onclick=closeSheet;
+/*CAL_JS_END*/
 
-$("lbtn").onclick=async()=>{
-  $("lerr").innerHTML="";
-  const er=m=>$("lerr").innerHTML='<div class="msg er">'+m+'</div>';
-  const un=$("u").value.replace(/\s/g,"").toLowerCase();
-  if(!un||!$("p").value)return er("اكتب اسم المستخدم وكلمة السر.");
-  $("lbtn").disabled=true;er("جاري الدخول...");
-  try{
-    await signInWithEmailAndPassword(auth,un+EMAIL_SUFFIX,$("p").value);
++EMAIL_SUFFIX,$("p").value);
   }catch(e){
     const c=e&&e.code||String(e);
     const M={
@@ -592,14 +658,16 @@ ${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
   }).join("");
 }
 $("chips").onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;render()}};
-$("cards").onclick=async e=>{
+const onAct=async e=>{
   const a=e.target.dataset.a,id=e.target.dataset.id;
   if(!a)return;
   const b=all.find(x=>x.id===id);
   if(!b)return;
-  if(a==="edit"){startEdit(b);return}
+  if(a==="edit"){closeSheet();startEdit(b);return}
   if(a==="seen"){try{await updateDoc(doc(db,"bookings",id),{editSeen:true})}catch(err){alert("تعذّر التسجيل.")}return}
   if(a==="xpdf"){expBooking(b);return}
+  if(a==="print"){expBooking(b,{print:true});return}
+  if(a==="newday"){closeSheet();resetForm();$("date").value=e.target.dataset.d;tab(2);window.scrollTo(0,0);return}
   if(a==="xxl"){window.__share=true;expCSV([b],"حجز_"+b.client+"_"+b.date);return}
   if(a==="fixdrop"){
     if(!confirm("تلغي الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
@@ -665,6 +733,9 @@ $("cards").onclick=async e=>{
     return;
   }
 };
+
+$("app").onclick=onAct;
+$("sheet").onclick=e=>{if(e.target.id==="sheet"){closeSheet();return}onAct(e)};
 
 function tab(n){
   $("list").hidden=n!==1;$("form").hidden=n!==2;$("exp").hidden=n!==3;
