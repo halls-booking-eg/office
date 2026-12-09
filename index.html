@@ -507,7 +507,122 @@ async function reconcile(){
             const slot=doc(db,"slots",slotId(b.hall,b.date));
             const so=await tx.get(slot);
             if(so.exists()&&so.data().bookingId===id)tx.delete(slot);
-          })/*CAL_JS_START*/
+          });
+          pdel(id);
+        }catch(e){break}
+        continue;
+      }
+      const slot=doc(db,"slots",slotId(b.hall,b.date));
+      let holder="";
+      try{const sn=await getDoc(slot);holder=sn.exists()?(sn.data().bookingId||""):""}
+      catch(e){break}
+      if(holder&&holder!==id){pdel(id);continue}
+      try{
+        await runTransaction(db,async tx=>{
+          const s2=await tx.get(slot);
+          const h2=s2.exists()?(s2.data().bookingId||""):"";
+          if(h2&&h2!==id)throw "conflict";
+          if(b.oldSlot&&slotId(b.oldSlot.hall,b.oldSlot.date)!==slotId(b.hall,b.date)){
+            const os=doc(db,"slots",slotId(b.oldSlot.hall,b.oldSlot.date));
+            const so=await tx.get(os);
+            if(so.exists()&&so.data().bookingId===id)tx.delete(os);
+          }
+          tx.set(slot,{bookingId:id});
+          tx.update(doc(db,"bookings",id),{oldSlot:null});
+        });
+        pdel(id);
+      }catch(e){break}
+    }
+  }finally{recBusy=false;render()}
+}
+
+onAuthStateChanged(auth,async u=>{
+  if(unsub){unsub();unsub=null}
+  if(!u){me=null;try{localStorage.removeItem("mh_me")}catch(e){}$("app").hidden=true;$("login").hidden=false;return}
+  try{
+    let s,last;
+    for(let i=0;i<3;i++){
+      try{s=await getDoc(doc(db,"users",u.uid));last=null;break}
+      catch(er){last=er;if(er&&er.code==="permission-denied")break;if(isNetErr(er))break;await new Promise(r=>setTimeout(r,1500))}
+    }
+    if(last)throw last;
+    if(!s.exists())throw 0;
+    me=s.data();
+    try{localStorage.setItem("mh_me",JSON.stringify(me))}catch(e){}
+  }catch(e){
+    const c=e&&e.code||"no-user-doc";
+    if(isNetErr(e)){
+      let cached=null;try{cached=JSON.parse(localStorage.getItem("mh_me")||"null")}catch(x){}
+      if(cached&&cached.name){me=cached}
+      else{$("lerr").innerHTML='<div class="msg er">مفيش نت ومفيش بيانات محفوظة على الجهاز. افتح البرنامج مرة واحدة والنت شغال.</div>';return}
+    }else{
+      $("lerr").innerHTML='<div class="msg er">'+(c==="permission-denied"?"مفيش صلاحية لقراءة بيانات الحساب (Rules).":c==="unavailable"?"مش قادر يوصل لقاعدة البيانات. اتأكد من النت وحاول تاني.":"الحساب ده مش مفعّل (مفيش مستند للمستخدم). كلّم المدير.")+' <small dir="ltr">('+c+')</small></div>';
+      signOut(auth);return;
+    }
+  }
+  $("login").hidden=true;$("app").hidden=false;$("lerr").innerHTML="";
+  $("hi").textContent="أهلاً "+me.name+(isMgr()?" (مدير)":"");
+  $("t2").style.display="";$("t3").style.display=isMgr()?"":"none";
+  $("save").textContent=isMgr()?"حفظ وتثبيت الحجز":"إرسال الحجز للمدير";
+  tab(1);
+  unsub=onSnapshot(collection(db,"bookings"),snap=>{
+    all=snap.docs.map(d=>({id:d.id,...d.data(),__pw:d.metadata.hasPendingWrites}));
+    render();checkAvail();note("");
+    if(!isOff()&&pget().length)setTimeout(()=>reconcile(),900);
+  },()=>{
+    if(isOff()){$("grid").innerHTML='<div class="msg er" style="grid-column:1/-1">مفيش نت — بتشوف آخر نسخة محفوظة على الجهاز.</div>'}
+    else $("grid").innerHTML='<div class="msg er" style="grid-column:1/-1">تعذّر تحميل الحجوزات.</div>';
+  });
+});
+
+$("lbtn").onclick=async()=>{
+  $("lerr").innerHTML="";
+  const er=m=>$("lerr").innerHTML='<div class="msg er">'+m+'</div>';
+  const un=$("u").value.replace(/\s/g,"").toLowerCase();
+  if(!un||!$("p").value)return er("اكتب اسم المستخدم وكلمة السر.");
+  $("lbtn").disabled=true;er("جاري الدخول...");
+  try{
+    await signInWithEmailAndPassword(auth,un+EMAIL_SUFFIX,$("p").value);
+  }catch(e){
+    const c=e&&e.code||String(e);
+    const M={
+      "auth/invalid-credential":"اسم المستخدم أو كلمة السر غلط.",
+      "auth/wrong-password":"كلمة السر غلط.",
+      "auth/user-not-found":"اسم المستخدم ده مش موجود.",
+      "auth/invalid-email":"اسم المستخدم غير صالح (حروف انجليزي وأرقام بس).",
+      "auth/unauthorized-domain":"الدومين ده غير مضاف في إعدادات Firebase (Authorized domains).",
+      "auth/operation-not-allowed":"تسجيل الدخول بالإيميل/الباسورد مش مفعّل في Firebase.",
+      "auth/network-request-failed":"مفيش اتصال بالإنترنت أو الشبكة بتمنع Firebase.",
+      "auth/too-many-requests":"محاولات كتير غلط. استنى شوية وحاول تاني.",
+      "auth/user-disabled":"الحساب ده موقوف.",
+      "auth/invalid-api-key":"مفتاح Firebase غير صحيح."
+    };
+    er((M[c]||"تعذّر الدخول.")+' <small dir="ltr">('+c+')</small>');
+  }
+  $("lbtn").disabled=false;
+};
+$("out").onclick=()=>signOut(auth);
+
+function conflictGroups(){
+  const g={};
+  all.forEach(b=>{
+    if(b.status==="deleted"||b.status==="rejected")return;
+    const k=b.hall+"|"+b.date;(g[k]=g[k]||[]).push(b);
+  });
+  return Object.keys(g).map(k=>g[k]).filter(l=>l.length>1);
+}
+function conflictMap(){
+  const m={};
+  conflictGroups().forEach(l=>l.forEach(b=>{m[b.id]=l.filter(x=>x.id!==b.id)}));
+  return m;
+}
+function chips(){
+  const c=[["all","الكل"],["pending","بانتظار"],["approved","مثبت"],["rejected","مرفوض"]];
+  if(isMgr()){const n=all.filter(newEdit).length;c.unshift(["edited","🔔 تعديلات جديدة ("+fmt(n)+")"])}
+  if(isMgr()){const k=conflictGroups().length;if(k)c.unshift(["conf","⚠ تعارضات ("+fmt(k)+")"])}
+  $("chips").innerHTML=c.map(x=>`<button data-f="${x[0]}" class="${filter===x[0]?"on":""}">${x[1]}</button>`).join("");
+}
+/*CAL_JS_START*/
 /* ===== التقويم الشهري ===== */
 const MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const WDAYS=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
@@ -592,71 +707,6 @@ $("grid").onclick=e=>{const c=e.target.closest("[data-d]");if(c&&c.dataset.d)ope
 $("shclose").onclick=closeSheet;
 /*CAL_JS_END*/
 
-+EMAIL_SUFFIX,$("p").value);
-  }catch(e){
-    const c=e&&e.code||String(e);
-    const M={
-      "auth/invalid-credential":"اسم المستخدم أو كلمة السر غلط.",
-      "auth/wrong-password":"كلمة السر غلط.",
-      "auth/user-not-found":"اسم المستخدم ده مش موجود.",
-      "auth/invalid-email":"اسم المستخدم غير صالح (حروف انجليزي وأرقام بس).",
-      "auth/unauthorized-domain":"الدومين ده غير مضاف في إعدادات Firebase (Authorized domains).",
-      "auth/operation-not-allowed":"تسجيل الدخول بالإيميل/الباسورد مش مفعّل في Firebase.",
-      "auth/network-request-failed":"مفيش اتصال بالإنترنت أو الشبكة بتمنع Firebase.",
-      "auth/too-many-requests":"محاولات كتير غلط. استنى شوية وحاول تاني.",
-      "auth/user-disabled":"الحساب ده موقوف.",
-      "auth/invalid-api-key":"مفتاح Firebase غير صحيح."
-    };
-    er((M[c]||"تعذّر الدخول.")+' <small dir="ltr">('+c+')</small>');
-  }
-  $("lbtn").disabled=false;
-};
-$("out").onclick=()=>signOut(auth);
-
-function conflictGroups(){
-  const g={};
-  all.forEach(b=>{
-    if(b.status==="deleted"||b.status==="rejected")return;
-    const k=b.hall+"|"+b.date;(g[k]=g[k]||[]).push(b);
-  });
-  return Object.keys(g).map(k=>g[k]).filter(l=>l.length>1);
-}
-function conflictMap(){
-  const m={};
-  conflictGroups().forEach(l=>l.forEach(b=>{m[b.id]=l.filter(x=>x.id!==b.id)}));
-  return m;
-}
-function chips(){
-  const c=[["all","الكل"],["pending","بانتظار"],["approved","مثبت"],["rejected","مرفوض"]];
-  if(isMgr()){const n=all.filter(newEdit).length;c.unshift(["edited","🔔 تعديلات جديدة ("+fmt(n)+")"])}
-  if(isMgr()){const k=conflictGroups().length;if(k)c.unshift(["conf","⚠ تعارضات ("+fmt(k)+")"])}
-  $("chips").innerHTML=c.map(x=>`<button data-f="${x[0]}" class="${filter===x[0]?"on":""}">${x[1]}</button>`).join("");
-}
-function render(){
-  chips();note("");
-  const cmap=conflictMap();
-  const rows=all.filter(b=>b.status!=="deleted"&&(filter==="all"||(filter==="edited"?newEdit(b):filter==="conf"?!!cmap[b.id]:b.status===filter))).sort((a,b)=>a.date<b.date?-1:1);
-  if(!rows.length){$("cards").innerHTML='<div class="empty">لا توجد حجوزات</div>';return}
-  $("cards").innerHTML=rows.map(b=>{
-    const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
-    const eb=(isMgr()&&b.editedBy&&!b.editSeen)?`<div class="msg er" style="background:#fff3cd;color:#7a5b00"><b>🔔 معدّل بواسطة ${esc(b.editedBy)} ${tfmt(b.editedAt)}</b>${((b.editLog||[]).slice(-1)[0]||{ch:[]}).ch.map(c=>`<div class="mu">• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}<div class="act"><button style="background:#7a5b00" data-a="seen" data-id="${b.id}">✔ تم الاطلاع</button></div></div>`:"";
-    const hist=(isMgr()&&(b.editLog||[]).length)?`<details class="mu"><summary>سجل التعديلات (${fmt(b.editLog.length)})</summary>${b.editLog.slice().reverse().map(l=>`<div style="margin:4px 0"><b>${esc(l.by)}</b> ${tfmt(l.at)}${l.ch.map(c=>`<div>• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}</div>`).join("")}</details>`:"";
-    const sact=(!isMgr()&&(b.status==="pending"||b.status==="approved"))?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button></div>`:"";
-    const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📄 PDF / واتساب</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
-    const others=cmap[b.id]||[];
-    const syncB=b.__pw?'<span class="badge b-sync">⏳ مستني المزامنة</span>':"";
-    const confB=others.length?'<span class="badge b-conf">⚠ تعارض</span>':"";
-    const cbox=others.length?`<div class="msg er"><b>⚠ تعارض:</b> ${esc(b.hall)} في ${esc(b.date)} متسجلة كمان${others.map(o=>" لـ "+esc(o.client)+" (سجّله "+esc(o.by)+")").join(" و")}.<div class="act">${isMgr()?`<button class="yes" data-a="fixkeep" data-id="${b.id}">✔ اعتماد ده وإلغاء التاني</button><button class="no" data-a="fixdrop" data-id="${b.id}">✖ إلغاء ده</button>`:""}</div></div>`:"";
-    return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
-<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">${syncB}${confB}</div>
-<div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
-${(b.groom||b.bride)?`<div class="mu">🤵 ${esc(b.groom||"-")} | 👰 ${esc(b.bride||"-")}</div>`:""}
-<div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
-${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
-<div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
-<div class="mu">سجّله: ${esc(b.by)}</div>${cbox}${eb}${hist}${act}${sact}${b.status!=="rejected"?mact:""}</div>`;
-  }).join("");
-}
 $("chips").onclick=e=>{const f=e.target.dataset.f;if(f){filter=f;render()}};
 const onAct=async e=>{
   const a=e.target.dataset.a,id=e.target.dataset.id;
