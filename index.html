@@ -299,19 +299,34 @@ window.bookingPDF=async function(b){
     ls.forEach((ln,k)=>T(ln,R-360,y+46+k*48,34,INK,700,"right"));
     y+=h;
   });
-  // accounts
+  // accounts — تفصيل بند بند
   sec("الحساب");
   let br=null;
-  try{if(b.guests&&!b.manual&&window.priceCalc){br=window.priceCalc({hall:b.hall,g:b.guests,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins});if(Math.round(br.total)!==Math.round(b.total))br=null}}catch(e){br=null}
-  if(br){
-    br.lines.forEach((l,i)=>{
-      const h=64;if(i%2===0)rr(L,y,R-L,h,12,"#faf5ec");
-      let lab=l.l;if(l.q)lab+="  ("+n(l.q)+" × "+n(l.u)+")";
-      T(lab,R-24,y+43,30,l.a<0?"#b3261e":INK,400);
-      T(n(Math.abs(l.a))+" ج.م",L+24,y+43,32,l.a<0?"#b3261e":INK,700,"left");
-      y+=h;
-    });
-  }
+  try{if(window.priceCalc)br=window.priceCalc({hall:b.hall,g:+b.guests||0,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins})}catch(e){br=null}
+  let lines=(br&&br.lines?br.lines.slice():[]);
+  const sum=lines.reduce((s,l)=>s+(+l.a||0),0);
+  const diff=Math.round((+b.total||0)-Math.round(sum));
+  if(diff!==0)lines.push({l:"تسوية على الحساب",a:diff});
+  if(!lines.length)lines.push({l:"قيمة الحجز",a:+b.total||0});
+  const cA=L+24,cU=L+340,cQ=L+580;
+  rr(L,y,R-L,64,12,MAR);
+  T("البند",R-24,y+42,30,"#f1d98f",700);
+  T("الكمية",cQ,y+42,30,"#f1d98f",700,"center");
+  T("سعر الوحدة",cU,y+42,30,"#f1d98f",700,"center");
+  T("الإجمالي",cA,y+42,30,"#f1d98f",700,"left");
+  y+=64;
+  lines.forEach((l,i)=>{
+    const neg=(+l.a||0)<0;
+    const nm=wrap(l.l,380,30,700),h=Math.max(64,nm.length*42+22);
+    if(i%2===0)rr(L,y,R-L,h,12,"#faf5ec");
+    const col=neg?"#b3261e":INK;
+    nm.forEach((ln,k)=>T(ln,R-24,y+42+k*42,30,col,700));
+    T(l.q?n(l.q):"—",cQ,y+42,30,MUT,400,"center");
+    T(l.u?(neg?"-":"")+n(l.u)+" ج.م":"—",cU,y+42,30,MUT,400,"center");
+    T(n(Math.abs(+l.a||0))+" ج.م",cA,y+42,30,col,800,"left");
+    y+=h;
+  });
+  y+=10;x.fillStyle=LINE;x.fillRect(L,y,R-L,2);y+=20;
   y+=30;
   // totals box
   const rem=(+b.total||0)-(+b.paid||0);
