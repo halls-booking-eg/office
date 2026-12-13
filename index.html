@@ -403,7 +403,7 @@ window.PRICING={
  halls:{"الأميرة":{base:40000,incl:100,extra:50,min:100,max:320},"الأميرة جاردن":{base:30000,incl:100,extra:100,min:100,max:500},"ماتروشكا":{base:20000,incl:100,extra:100,min:100,max:400},"نارا":{base:20000,incl:100,extra:50,min:50,max:150}},
  hallMemberPct:10,
  insuranceInTotal:true, /* التأمين: false = سطر منفصل مش داخل الإجمالي، true = يتضاف للإجمالي */
- buffets:{"هاي تي ١":115,"هاي تي ٢":165,"اسناكس":165,"سيت منيو ١":265,"سيت منيو ٢":265,"سيت منيو ٣":315,"سيت منيو ٤":475,"اوبن بوفيه":600},
+ buffets:{"هاي تي ١":115,"هاي تي ٢":165,"اسناكس":165,"سيت منيو ١":265,"سيت منيو ٢":265,"سيت منيو ٣":315,"سيت منيو ٤":375,"اوبن بوفيه":600},
  servicePct:15, memberMealOff:15, kgPrice:80,
  extras:[{k:"c3",n:"تورتة ٣ دور",p:2300},{k:"c5",n:"تورتة ٥ دور",p:2950},{k:"cf",n:"تورتة شو فاكهة",p:2300},{k:"cs",n:"تورتة شو شموع",p:2000},{k:"ph",n:"مصور فوتوغرافر",p:3000},{k:"wb",n:"ويلكم بورد",p:2000},{k:"zd",n:"زفة دمياطي",p:3000},{k:"zk",n:"زفة دبكة",p:6000},{k:"sb",n:"سويت تجهيز عروسة",p:2500},{k:"gr",n:"غرفة تجهيز",p:2000},{k:"ht",n:"سويت إقامة بالفندق (٢٠٠٠ لليلة)",p:2000,q:1,ph:"عدد الليالي"},{k:"mo",n:"مأذون من الخارج",p:1000},{k:"mm",n:"مأذون من المكتب (اكتب المبلغ)",m:1},{k:"fs",n:"فاير شو ٤ سبارك",p:4000,q:1},{k:"en",n:"رسوم دخول أي بند من الخارج",p:1000,q:1}]
 };
@@ -827,7 +827,10 @@ function startEdit(b){
   $("client").value=b.client;$("groom").value=b.groom||"";$("bride").value=b.bride||"";$("phone").value=b.phone;$("hall").value=b.hall;$("date").value=b.date;
   $("details").value=b.details||"";$("reqs").value=b.reqs||"";$("buffet").value=b.buffet;
   $("guests").value=b.guests||"";$("member").value=b.member||"";$("kg").value=b.kg||"";$("disc").value=b.disc||"";$("ins").value=b.ins||"";xset(b.xs);
-  manual=!!b.manual||!b.guests;$("total").value=b.total;$("paid").value=b.paid;auto();checkAvail();
+  manual=!!b.manual||!b.guests;$("total").value=b.total;$("paid").value=b.paid;auto();
+  /* لو الأسعار اتغيرت بعد الحجز، منغيرش سعر الحجز القديم لوحده — بنسيب المحفوظ ونظهر زرار "احسب تاني" */
+  if(!manual&&Math.round(+$("total").value||0)!==Math.round(+b.total||0)){manual=true;$("total").value=b.total;auto()}
+  checkAvail();
   $("save").textContent=isMgr()?"حفظ التعديلات":"حفظ التعديلات (المدير هيتنبه)";$("t2").textContent="✎ تعديل حجز";
   tab(2);window.scrollTo(0,0);
 }
