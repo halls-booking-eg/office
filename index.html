@@ -252,6 +252,29 @@ window.expReport=function(list,title,sub){
 </script>
 <script>
 /* ===== ملف حجز أنيق (PDF حقيقي) + مشاركة واتساب ===== */
+/* ===== إجمالي الفاتورة: البنود - الخصم + التأمين (المتبقي = الإجمالي - المدفوع) ===== */
+window.invoiceTotals=function(b){
+  const R=Math.round;let items=0,disc=0,ins=0,ok=false;
+  try{
+    if(window.priceCalc){
+      const br=window.priceCalc({hall:b.hall,g:+b.guests||0,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins});
+      if(br&&br.lines){
+        ok=true;
+        br.lines.forEach(l=>{
+          if(l.l==="المجموع قبل الخصم")return;
+          if(l.l==="خصم"){disc+=Math.abs(+l.a||0);return}
+          if(l.l==="تأمين"){ins+=+l.a||0;return}
+          items+=+l.a||0;
+        });
+      }
+    }
+  }catch(e){ok=false}
+  items=R(items);disc=R(disc);ins=R(ins);
+  let total=ok?R(items-disc+ins):R(+b.total||0);
+  const stored=R(+b.total||0);
+  if(ok&&b.manual&&stored>0&&stored<total){disc=R(disc+(total-stored));total=stored}
+  return {items:items,disc:disc,ins:ins,total:total,rem:total-R(+b.paid||0),computed:ok};
+};
 window.bookingPDF=async function(b){
   const W=1240,MH=3200,cv=document.createElement("canvas");cv.width=W;cv.height=MH;
   const x=cv.getContext("2d");
@@ -304,10 +327,12 @@ window.bookingPDF=async function(b){
   let br=null;
   try{if(window.priceCalc)br=window.priceCalc({hall:b.hall,g:+b.guests||0,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins})}catch(e){br=null}
   let lines=(br&&br.lines?br.lines.slice():[]);
-  const sum=lines.reduce((s,l)=>s+(+l.a||0),0);
-  const diff=Math.round((+b.total||0)-Math.round(sum));
-  if(diff>0)lines.push({l:"تعديل متفق عليه",a:diff});
-  else if(diff<0)lines.push({l:"خصم",a:diff});
+  /* سطر "المجموع قبل الخصم" عنوان مش بند — لازم يتشال من الجمع وإلا البنود بتتحسب مرتين */
+  const rowsSum=()=>Math.round(lines.filter(l=>l.l!=="المجموع قبل الخصم").reduce((s,l)=>s+(+l.a||0),0));
+  /* لو المدير كتب إجمالي أقل بإيده (سعر متفق عليه)، بنحترمه ونعرض الفرق كخصم متفق عليه.
+     لو المحفوظ أعلى من حساب الأسعار الحالية، بنطبع حساب الأسعار الحالية — مش بنحمّل العميل فرق سعر قديم */
+  const storedTot=Math.round(+b.total||0);
+  if(b.manual&&storedTot>0&&storedTot<rowsSum())lines.push({l:"خصم متفق عليه",a:storedTot-rowsSum()});
   if(!lines.length)lines.push({l:"قيمة الحجز",a:+b.total||0});
   const cA=L+24,cU=L+340,cQ=L+580;
   rr(L,y,R-L,64,12,MAR);
@@ -329,13 +354,16 @@ window.bookingPDF=async function(b){
   });
   y+=10;x.fillStyle=LINE;x.fillRect(L,y,R-L,2);y+=20;
   y+=30;
-  // totals box
-  const rem=(+b.total||0)-(+b.paid||0);
+  // totals box: الإجمالي (بعد الخصم) ثم الخصم ثم المدفوع ثم المتبقي
+  const invTotal=rowsSum();
+  const discAmt=Math.round(lines.reduce((s2,l)=>s2+((+l.a||0)<0?-(+l.a||0):0),0));
+  const rem=invTotal-(+b.paid||0);
   const bx=(label,val,col,big,hl)=>{
     const h=big?130:96;rr(L,y,R-L,h,22,hl?MAR:"#faf5ec",hl?null:GOLD);
     T(label,R-40,y+(big?78:62),big?42:34,hl?"#f1d98f":MUT,700);
     T(n(val)+" ج.م",L+40,y+(big?86:66),big?60:42,hl?"#fff":col,800,"left");y+=h+18};
-  bx("الإجمالي",b.total,INK,true,false);
+  bx("الإجمالي",invTotal,INK,true,false);
+  bx("الخصم",discAmt,"#b3261e",false,false);
   bx("المدفوع",b.paid,"#1f7a4d",false,false);
   bx("المتبقي",rem,"#fff",true,true);
   // footer
@@ -365,11 +393,12 @@ window.bookingPDF=async function(b){
   const xr=pos;let t="xref\n0 6\n0000000000 65535 f \n";for(let i=1;i<=5;i++)t+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
   t+="trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";push(enc(t));
   const blob=new Blob(parts,{type:"application/pdf"});
-  return {blob:blob,preview:url,name:"حجز_"+(b.client||"")+"_"+b.date+".pdf",ref:ref,rem:rem};
+  return {blob:blob,preview:url,name:"حجز_"+(b.client||"")+"_"+b.date+".pdf",ref:ref,rem:rem,total:invTotal,stored:Math.round(+b.total||0)};
 };
 window.bookingSummary=function(b){
   const n=v=>Number(v).toLocaleString("ar-EG");
-  return "مكتب الحفلات\nتأكيد حجز\nالمتعاقد: "+b.client+"\nالقاعة: "+b.hall+"\nالتاريخ: "+b.date+"\nالإجمالي: "+n(b.total)+" ج.م\nالمدفوع: "+n(b.paid)+" ج.م\nالمتبقي: "+n((+b.total||0)-(+b.paid||0))+" ج.م";
+  const t=window.invoiceTotals(b);
+  return "مكتب الحفلات\nتأكيد حجز\nالمتعاقد: "+b.client+"\nالقاعة: "+b.hall+"\nالتاريخ: "+b.date+"\nالإجمالي: "+n(t.total)+" ج.م"+(t.disc>0?"\nالخصم: "+n(t.disc)+" ج.م":"")+"\nالمدفوع: "+n(b.paid)+" ج.م\nالمتبقي: "+n(t.rem)+" ج.م";
 };
 window.expBooking=async function(b,opt){
   let el=document.getElementById("rep");
@@ -381,6 +410,9 @@ window.expBooking=async function(b,opt){
   const file=new File([r.blob],r.name,{type:"application/pdf"});
   el.innerHTML='<div class="bar"><button id="rwa" style="background:#1f7a4d">🟢 واتساب</button><button id="rpr">🖨 طباعة</button><button id="rdl">⬇ تحميل PDF</button><button id="rclose">إغلاق</button></div><div id="rnote" style="font-size:13px;color:#555;margin:0 0 8px"></div><img id="rimg" alt="" style="width:100%;border:1px solid #ddd;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)" src="'+r.preview+'">';
   const note=document.getElementById("rnote");
+  if(r.total!=null&&r.stored!=null&&r.total!==r.stored){
+    note.textContent="الإجمالي المحفوظ في الحجز "+Number(r.stored).toLocaleString("ar-EG")+" ج.م، والفاتورة محسوبة بأسعار النهاردة "+Number(r.total).toLocaleString("ar-EG")+" ج.م. عشان يبقوا زي بعض: عدّل الحجز ← «↻ ارجع للحساب التلقائي» ← احفظ.";
+  }
   const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=r.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
   document.getElementById("rdl").onclick=dl;
   document.getElementById("rpr").onclick=()=>window.print();
