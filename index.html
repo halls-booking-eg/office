@@ -307,8 +307,17 @@ window.expReport=function(list,title,sub){
 /* ===== إجمالي الفاتورة: البنود - الخصم + التأمين (المتبقي = الإجمالي - المدفوع) ===== */
 window.invoiceTotals=function(b){
   const R=Math.round;let items=0,disc=0,ins=0,ok=false;
+  const src=(b.lines&&b.lines.length)?b.lines:null;
   try{
-    if(window.priceCalc){
+    if(src){
+      ok=true;
+      src.forEach(l=>{
+        if(l.l==="المجموع قبل الخصم")return;
+        if(l.l==="خصم"){disc+=Math.abs(+l.a||0);return}
+        if(l.l==="تأمين"){ins+=+l.a||0;return}
+        items+=+l.a||0;
+      });
+    }else if(window.priceCalc){
       const br=window.priceCalc({hall:b.hall,g:+b.guests||0,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins});
       if(br&&br.lines){
         ok=true;
@@ -378,7 +387,7 @@ window.bookingPDF=async function(b){
   sec("الحساب");
   let br=null;
   try{if(window.priceCalc)br=window.priceCalc({hall:b.hall,g:+b.guests||0,member:b.member,buffet:b.buffet,ex:b.xs||{},kg:b.kg,disc:b.disc,ins:b.ins})}catch(e){br=null}
-  let lines=(br&&br.lines?br.lines.slice():[]);
+  let lines=(b.lines&&b.lines.length)?b.lines.map(l=>({l:l.l,a:l.a,q:l.q,u:l.u})):(br&&br.lines?br.lines.slice():[]);
   /* سطر "المجموع قبل الخصم" عنوان مش بند — لازم يتشال من الجمع وإلا البنود بتتحسب مرتين */
   const rowsSum=()=>Math.round(lines.filter(l=>l.l!=="المجموع قبل الخصم").reduce((s,l)=>s+(+l.a||0),0));
   /* لو المدير كتب إجمالي أقل بإيده (سعر متفق عليه)، بنحترمه ونعرض الفرق كخصم متفق عليه.
@@ -967,6 +976,8 @@ $("total").oninput=calc;$("paid").oninput=calc;
 $("save").onclick=async()=>{
   const v={client:$("client").value.trim(),groom:$("groom").value.trim(),bride:$("bride").value.trim(),phone:$("phone").value.trim(),hall:$("hall").value,date:$("date").value,
     details:$("details").value.trim(),reqs:$("reqs").value.trim(),buffet:$("buffet").value,total:+$("total").value||0,paid:+$("paid").value||0,guests:+$("guests").value||0,member:$("member").value.trim(),kg:+$("kg").value||0,disc:+$("disc").value||0,ins:+$("ins").value||0,xs:xin(),manual:manual,auto:Math.round(window.priceCalc(pin()).total)};
+  /* بنحفظ بنود الحساب زي ما هي وقت الحجز، عشان الفاتورة تطلع بنفس الأرقام مهما اتغيرت قايمة الأسعار */
+  try{const _r=window.priceCalc(pin());v.lines=(_r&&_r.lines||[]).map(l=>({l:l.l,a:l.a,q:l.q||0,u:l.u||0}));v.items=Math.round((v.lines||[]).filter(l=>l.l!=="المجموع قبل الخصم").reduce((t,l)=>t+(+l.a||0),0))}catch(e){}
   const er=m=>$("err").innerHTML='<div class="msg er">'+m+"</div>";
   if(!v.client||!v.phone||!v.date)return er("اكتب اسم المتعاقد ورقم التليفون والتاريخ.");
   if(v.paid>v.total)return er("المدفوع أكبر من السعر الكلي.");
