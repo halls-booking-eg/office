@@ -15,6 +15,8 @@
 :root{--bg:#f6f4f0;--card:#fff;--tx:#1d1b18;--mu:#6d675f;--bd:#e3ded6;--pr:#7a2e4d;--prt:#fff;--ok:#1f7a4d;--okb:#dff3e8;--wa:#9a6400;--wab:#fff0cf;--er:#b3261e;--erb:#fde3e1}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#16140f;--card:#211e18;--tx:#f1ede6;--mu:#a49d92;--bd:#38332a;--pr:#d98aa9;--prt:#2a0f1b;--ok:#6fd3a0;--okb:#173a28;--wa:#f0bf63;--wab:#3b2e0f;--er:#f2a09a;--erb:#431c19}}
 *{box-sizing:border-box}
+/* الأرقام: عزل اتجاهي عشان القيمة الرقمية تظهر صح جوه النص العربي */
+.num{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;font-size:16px;padding:env(safe-area-inset-top,0px) 12px 24px;max-width:520px;margin-inline:auto}
 h1{font-size:20px;margin:14px 0 8px}
 label{display:block;font-size:14px;color:var(--mu);margin:10px 0 4px}
@@ -256,13 +258,30 @@ body.noscroll{overflow:hidden}
 <label>السعر الكلي (جنيه) - بيتحسب لوحده، تقدر تعدله بإيدك</label><input id="total" type="number" inputmode="numeric" min="0">
 <button class="btn" id="recalc" type="button" hidden>↻ ارجع للحساب التلقائي</button>
 <label>المدفوع (جنيه)</label><input id="paid" type="number" inputmode="numeric" min="0">
-<div class="remv">الباقي: <span id="rem">0</span> جنيه</div>
+<div class="remv">الباقي: <span id="rem" class="num">٠</span> جنيه</div>
 <div id="err"></div>
 <button class="btn" id="save">إرسال الحجز للمدير</button>
 </div>
 </section>
 <div id="sheet" hidden><div class="sbox"><div class="sbar"><div class="sttl" id="sttl"></div><button id="shclose" aria-label="إغلاق">✕</button></div><div id="shbody"></div></div></div>
 
+<script>
+/* ===== أدوات الأرقام والتواريخ — مشتركة بين كل السكربتات ===== */
+window.NU=(function(){
+  const ARD="٠١٢٣٤٥٦٧٨٩";
+  const toAr=s=>String(s).replace(/[0-9]/g,d=>ARD[+d]);
+  const numStr=(v,grp)=>{let n=Number(v);if(!isFinite(n))n=0;const ng=n<0;n=Math.abs(n);let s=String(n),f="";if(s.indexOf(".")>=0){const p=s.split(".");s=p[0];f=p[1].replace(/0+$/,"")}if(grp!==false)s=s.replace(/\B(?=(\d{3})+(?!\d))/g,"٬");return (ng?"-":"")+toAr(s)+(f?"\u066B"+toAr(f):"")};
+  const LRI="\u2066",PDI="\u2069";
+  const iso=s=>LRI+s+PDI;
+  const NH=v=>'<span class="num">'+numStr(v)+"</span>";
+  const NHY=v=>'<span class="num">'+numStr(v,false)+"</span>";
+  const NV=s=>/^[-+]?[0-9٠-٩][0-9٠-٩\s٬,.:٪\/-]*$/.test(String(s))?'<span class="num">'+String(s)+"</span>":String(s);
+  const p2d=n=>toAr(String(n).padStart(2,"0"));
+  const dfmt=d=>p2d(d.getDate())+"/"+p2d(d.getMonth()+1)+"/"+toAr(String(d.getFullYear()));
+  const dtime=d=>{const h=d.getHours();return toAr(String(h%12||12))+":"+p2d(d.getMinutes())+" "+(h<12?"ص":"م")};
+  return {toAr,numStr,iso,NH,NHY,NV,p2d,dfmt,dtime};
+})();
+</script>
 <script>
 (function(){
 const COLS=["التاريخ","القاعة","المتعاقد","التليفون","التفاصيل","الطلبات","البوفيه","الكلي","المدفوع","الباقي","الحالة","سجّله","الخصم (مخصوم من الكلي)","التأمين","العريس","العروسة"];
@@ -282,16 +301,18 @@ window.expCSV=function(list,name){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 };
 window.expReport=function(list,title,sub){
-  const n=v=>Number(v).toLocaleString("ar-EG");
+  const {numStr,iso,NH,NV}=window.NU;
+  const n=v=>numStr(v);
+  const NH0=s=>'<span class="num">'+esc(String(s==null?"":s))+"</span>";
   let T=0,P=0;list.forEach(b=>{T+=+b.total||0;P+=+b.paid||0});
   let body;
   if(list.length===1){
     const b=list[0];
-    body='<table class="d">'+[["المتعاقد",b.client],["العريس",b.groom||"-"],["العروسة",b.bride||"-"],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",n(b.total)+" جنيه"],["المدفوع",n(b.paid)+" جنيه"],["الباقي",n(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",n(b.disc||0)+" جنيه"],["التأمين (داخل الإجمالي)",n(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>").join("")+"</table>";
+    body='<table class="d">'+[["المتعاقد",b.client],["العريس",b.groom||"-"],["العروسة",b.bride||"-"],["التليفون",b.phone],["القاعة",b.hall],["التاريخ",b.date],["التفاصيل",b.details||"-"],["الطلبات المطلوبة",b.reqs||"-"],["نوع البوفيه",b.buffet],["السعر الكلي",NH(b.total)+" جنيه"],["المدفوع",NH(b.paid)+" جنيه"],["الباقي",NH(b.total-b.paid)+" جنيه"],["الخصم (مخصوم من الكلي)",NH(b.disc||0)+" جنيه"],["التأمين (داخل الإجمالي)",NH(b.ins||0)+" جنيه"],["الحالة",STN[b.status]||b.status],["سجّله",b.by]].map(r=>"<tr><th>"+r[0]+"</th><td>"+NV(esc(r[1]))+"</td></tr>").join("")+"</table>";
   }else{
     body='<table class="l"><thead><tr><th>التاريخ</th><th>القاعة</th><th>المتعاقد</th><th>العريس / العروسة</th><th>التليفون</th><th>البوفيه</th><th>الكلي</th><th>المدفوع</th><th>الباقي</th><th>الخصم</th><th>التأمين</th><th>الحالة</th></tr></thead><tbody>'+
-    list.map(b=>"<tr><td>"+esc(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td>"+esc([b.groom,b.bride].filter(Boolean).join(" / ")||"-")+"</td><td dir=ltr>"+esc(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+n(b.total)+"</td><td>"+n(b.paid)+"</td><td>"+n(b.total-b.paid)+"</td><td>"+n(b.disc||0)+"</td><td>"+n(b.ins||0)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
-    '</tbody><tfoot><tr><th colspan=6>الإجمالي ('+n(list.length)+' حجز)</th><th>'+n(T)+'</th><th>'+n(P)+'</th><th>'+n(T-P)+'</th><th></th><th></th><th></th></tr></tfoot></table>';
+    list.map(b=>"<tr><td>"+NH0(b.date)+"</td><td>"+esc(b.hall)+"</td><td>"+esc(b.client)+"</td><td>"+esc([b.groom,b.bride].filter(Boolean).join(" / ")||"-")+"</td><td>"+NH0(b.phone)+"</td><td>"+esc(b.buffet)+"</td><td>"+NH(b.total)+"</td><td>"+NH(b.paid)+"</td><td>"+NH(b.total-b.paid)+"</td><td>"+NH(b.disc||0)+"</td><td>"+NH(b.ins||0)+"</td><td>"+esc(STN[b.status]||b.status)+"</td></tr>").join("")+
+    '</tbody><tfoot><tr><th colspan=6>الإجمالي ('+NH(list.length)+' حجز)</th><th>'+NH(T)+'</th><th>'+NH(P)+'</th><th>'+NH(T-P)+'</th><th></th><th></th><th></th></tr></tfoot></table>';
   }
   let el=document.getElementById("rep");
   if(!el){el=document.createElement("div");el.id="rep";document.body.appendChild(el)}
@@ -341,7 +362,11 @@ window.bookingPDF=async function(b){
   const x=cv.getContext("2d");
   const FF='"Cairo","Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif';
   try{await Promise.race([document.fonts.load("700 30px Cairo"),new Promise(r=>setTimeout(r,1500))])}catch(e){}
-  const n=v=>Number(v).toLocaleString("ar-EG");
+  const {numStr,iso,NH}=window.NU;
+  const n=v=>iso(numStr(v));
+  const MON=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  const WD=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  const dlong=d=>WD[d.getDay()]+"، "+iso(numStr(d.getDate()))+" "+MON[d.getMonth()]+" "+iso(numStr(d.getFullYear(),false));
   const MAR="#6b1d3f",MAR2="#a63a68",GOLD="#c9a24b",INK="#2a2420",MUT="#8a8178",LINE="#e8dfd2";
   const font=(sz,w)=>x.font=(w||400)+" "+sz+"px "+FF;
   x.direction="rtl";x.textBaseline="alphabetic";
@@ -363,8 +388,8 @@ window.bookingPDF=async function(b){
   // title block (left side)
   const ref=(b.id||"").slice(-6).toUpperCase();
   T("تأكيد حجز",L,140,54,"#f1d98f",800,"left");
-  T("رقم مرجعي: "+ref,L,196,28,"rgba(255,255,255,.85)",400,"left");
-  T("تاريخ الإصدار: "+new Date().toLocaleDateString("ar-EG",{year:"numeric",month:"long",day:"numeric"}),L,240,26,"rgba(255,255,255,.7)",400,"left");
+  T("رقم مرجعي: "+iso(ref),L,196,28,"rgba(255,255,255,.85)",400,"left");
+  T("تاريخ الإصدار: "+iso(numStr(new Date().getDate()))+" "+MON[new Date().getMonth()]+" "+iso(numStr(new Date().getFullYear(),false)),L,240,26,"rgba(255,255,255,.7)",400,"left");
   let y=400;
   // status chip
   const st=({approved:"مثبت",pending:"بانتظار الموافقة",rejected:"مرفوض"})[b.status]||b.status;
@@ -374,8 +399,8 @@ window.bookingPDF=async function(b){
   // section title helper
   const sec=(t)=>{y+=100;T(t,R,y,38,MAR,800);x.fillStyle=GOLD;x.fillRect(R-80,y+14,80,5);x.fillStyle=LINE;x.fillRect(L,y+16,R-L-90,2);y+=30};
   sec("بيانات الحجز");
-  let d="";try{d=new Date(b.date+"T12:00:00").toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}catch(e){d=b.date}
-  const rows=[["المتعاقد",b.client],["العريس",b.groom],["العروسة",b.bride],["رقم التليفون",b.phone],["القاعة",b.hall],["تاريخ الحجز",d],["عدد الضيوف",b.guests?n(b.guests):""],["نوع البوفيه",b.buffet],["التفاصيل",b.details],["الطلبات المطلوبة",b.reqs]].filter(r=>r[1]);
+  let d="";try{const dd=new Date(b.date+"T12:00:00");d=isNaN(dd)?iso(b.date):dlong(dd)}catch(e){d=iso(b.date)}
+  const rows=[["المتعاقد",b.client],["العريس",b.groom],["العروسة",b.bride],["رقم التليفون",b.phone?iso(String(b.phone)):b.phone],["القاعة",b.hall],["تاريخ الحجز",d],["عدد الضيوف",b.guests?n(b.guests):""],["نوع البوفيه",b.buffet],["التفاصيل",b.details],["الطلبات المطلوبة",b.reqs]].filter(r=>r[1]);
   rows.forEach((r,i)=>{
     const ls=wrap(r[1],660,34,700),h=Math.max(70,ls.length*48+22);
     if(i%2===0)rr(L,y,R-L,h,14,"#faf5ec");
@@ -409,7 +434,7 @@ window.bookingPDF=async function(b){
     const col=neg?"#b3261e":INK;
     nm.forEach((ln,k)=>T(ln,R-24,y+42+k*42,30,col,700));
     T(l.q?n(l.q):"—",cQ,y+42,30,MUT,400,"center");
-    T(l.u?(neg?"-":"")+n(l.u)+" ج.م":"—",cU,y+42,30,MUT,400,"center");
+    T(l.u?iso((neg?"-":"")+numStr(l.u))+" ج.م":"—",cU,y+42,30,MUT,400,"center");
     T(n(Math.abs(+l.a||0))+" ج.م",cA,y+42,30,col,800,"left");
     y+=h;
   });
@@ -457,9 +482,10 @@ window.bookingPDF=async function(b){
   return {blob:blob,preview:url,name:"حجز_"+(b.client||"")+"_"+b.date+".pdf",ref:ref,rem:rem,total:invTotal,stored:Math.round(+b.total||0)};
 };
 window.bookingSummary=function(b){
-  const n=v=>Number(v).toLocaleString("ar-EG");
+  const {numStr,iso}=window.NU;
+  const n=v=>iso(numStr(v));
   const t=window.invoiceTotals(b);
-  return "مكتب الحفلات\nتأكيد حجز\nالمتعاقد: "+b.client+"\nالقاعة: "+b.hall+"\nالتاريخ: "+b.date+"\nالإجمالي: "+n(t.total)+" ج.م"+(t.disc>0?"\nالخصم: "+n(t.disc)+" ج.م":"")+"\nالمدفوع: "+n(b.paid)+" ج.م\nالمتبقي: "+n(t.rem)+" ج.م";
+  return "مكتب الحفلات\nتأكيد حجز\nالمتعاقد: "+b.client+"\nالقاعة: "+b.hall+"\nالتاريخ: "+iso(String(b.date||""))+"\nالإجمالي: "+n(t.total)+" ج.م"+(t.disc>0?"\nالخصم: "+n(t.disc)+" ج.م":"")+"\nالمدفوع: "+n(b.paid)+" ج.م\nالمتبقي: "+n(t.rem)+" ج.م";
 };
 window.expBooking=async function(b,opt){
   let el=document.getElementById("rep");
@@ -472,7 +498,7 @@ window.expBooking=async function(b,opt){
   el.innerHTML='<div class="bar"><button id="rwa" style="background:#1f7a4d">🟢 واتساب</button><button id="rpr">🖨 طباعة</button><button id="rdl">⬇ تحميل PDF</button><button id="rclose">إغلاق</button></div><div id="rnote" style="font-size:13px;color:#555;margin:0 0 8px"></div><img id="rimg" alt="" style="width:100%;border:1px solid #ddd;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)" src="'+r.preview+'">';
   const note=document.getElementById("rnote");
   if(r.total!=null&&r.stored!=null&&r.total!==r.stored){
-    note.textContent="الإجمالي المحفوظ في الحجز "+Number(r.stored).toLocaleString("ar-EG")+" ج.م، والفاتورة محسوبة بأسعار النهاردة "+Number(r.total).toLocaleString("ar-EG")+" ج.م. عشان يبقوا زي بعض: عدّل الحجز ← «↻ ارجع للحساب التلقائي» ← احفظ.";
+    note.textContent="الإجمالي المحفوظ في الحجز "+window.NU.iso(window.NU.numStr(r.stored))+" ج.م، والفاتورة محسوبة بأسعار النهاردة "+window.NU.iso(window.NU.numStr(r.total))+" ج.م. عشان يبقوا زي بعض: عدّل الحجز ← «↻ ارجع للحساب التلقائي» ← احفظ.";
   }
   const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=r.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
   document.getElementById("rdl").onclick=dl;
@@ -562,14 +588,18 @@ const BUFFETS=["هاي تي ١","هاي تي ٢","اسناكس","سيت منيو
 const ST={pending:"بانتظار الموافقة",approved:"مثبت",rejected:"مرفوض"};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmt=n=>Number(n).toLocaleString("ar-EG");
+/* ===== الأرقام: aliases على الأدوات المشتركة ===== */
+const {toAr,numStr,iso,NH,NHY,NV,p2d,dfmt,dtime}=window.NU;
+const fmt=n=>numStr(n);                                    /* رقم منسق (بدون عزل) */
+const N=v=>iso(numStr(v));                                 /* رقم معزول كنص */
+const NY=v=>iso(numStr(v,false));                          /* سنة معزولة بدون فاصل آلاف */
 const opts=(el,a)=>el.innerHTML=a.map(x=>"<option>"+x+"</option>").join("");
 opts($("hall"),HALLS);opts($("buffet"),BUFFETS);
 
 let me=null,all=[],unsub=null,filter="all";
 const isMgr=()=>me&&me.role==="manager";
 const newEdit=b=>b.status!=="deleted"&&b.editedBy&&!b.editSeen;
-const tfmt=ms=>ms?new Date(ms).toLocaleString("ar-EG",{dateStyle:"short",timeStyle:"short"}):"";
+const tfmt=ms=>ms?iso(dfmt(new Date(ms))+"، "+dtime(new Date(ms))):"";
 const FL=[["hall","القاعة"],["date","التاريخ"],["guests","الضيوف"],["buffet","البوفيه"],["total","السعر الكلي"],["paid","المدفوع"],["client","المتعاقد"],["groom","العريس"],["bride","العروسة"],["phone","التليفون"],["details","التفاصيل"],["reqs","الطلبات"],["member","الكارنيه"],["kg","كيلو التسويات"],["disc","الخصم"],["ins","التأمين"]];
 const sv=x=>{x=(x==null||x===0||x==="")?"-":String(x);return x.length>40?x.slice(0,40)+"…":x};
 function diffs(o,v){const xo=o.xs||{},xv=v.xs||{};const xd=window.PRICING.extras.filter(e=>(+xo[e.k]||0)!==(+xv[e.k]||0)).map(e=>({f:e.n.replace(/ \(.*\)/,""),o:sv(xo[e.k]),n:sv(xv[e.k])}));return xd.concat(FL.filter(f=>String(o[f[0]]==null?"":o[f[0]])!==String(v[f[0]]==null?"":v[f[0]])).map(f=>({f:f[1],o:sv(o[f[0]]),n:sv(v[f[0]])})))}
@@ -593,7 +623,7 @@ function toast(m){toastMsg=m;note("");setTimeout(()=>{if(toastMsg===m){toastMsg=
 function note(msg){
   const el=$("note");if(!el)return;
   const n=pget().length,t=msg||toastMsg;
-  el.innerHTML=(n?`<div class="n">⏳ ${fmt(n)} حجز محفوظ على الجهاز ومستني المزامنة</div>`:"")+(t?`<div class="n">${esc(t)}</div>`:"");
+  el.innerHTML=(n?`<div class="n">⏳ ${NH(n)} حجز محفوظ على الجهاز ومستني المزامنة</div>`:"")+(t?`<div class="n">${esc(t)}</div>`:"");
 }
 window.addEventListener("online",()=>{offBanner();note("");setTimeout(()=>reconcile(),1200)});
 window.addEventListener("offline",()=>{offBanner();note("")});
@@ -727,8 +757,8 @@ function conflictMap(){
 }
 function chips(){
   const c=[["all","الكل"],["pending","بانتظار"],["approved","مثبت"],["rejected","مرفوض"]];
-  if(isMgr()){const n=all.filter(newEdit).length;c.unshift(["edited","🔔 تعديلات جديدة ("+fmt(n)+")"])}
-  if(isMgr()){const k=conflictGroups().length;if(k)c.unshift(["conf","⚠ تعارضات ("+fmt(k)+")"])}
+  if(isMgr()){const n=all.filter(newEdit).length;c.unshift(["edited","🔔 تعديلات جديدة ("+NH(n)+")"])}
+  if(isMgr()){const k=conflictGroups().length;if(k)c.unshift(["conf","⚠ تعارضات ("+NH(k)+")"])}
   $("chips").innerHTML=c.map(x=>`<button data-f="${x[0]}" class="${filter===x[0]?"on":""}">${x[1]}</button>`).join("");
 }
 /*CAL_JS_START*/
@@ -739,6 +769,8 @@ const HSHORT={"الأميرة":"الأميرة","الأميرة جاردن":"ج�
 const BSHORT={"هاي تي ١":"هاي١","هاي تي ٢":"هاي٢","اسناكس":"اسناكس","سيت منيو ١":"سيت١","سيت منيو ٢":"سيت٢","سيت منيو ٣":"سيت٣","سيت منيو ٤":"سيت٤","اوبن بوفيه":"اوبن"};
 const shl=(m,k)=>esc(m[k]||k||"");
 const p2=n=>String(n).padStart(2,"0");
+const WDL=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+const dlong=d=>WDL[d.getDay()]+"، "+N(d.getDate())+" "+MONTHS[d.getMonth()]+" "+NY(d.getFullYear());
 const dsOf=(y,m,d)=>y+"-"+p2(m+1)+"-"+p2(d);
 const NOW0=new Date();
 let calY=NOW0.getFullYear(),calM=NOW0.getMonth(),openDay=null;
@@ -750,28 +782,28 @@ function visRows(){
 function cardHTML(b,cmap){
 
     const act=(isMgr()&&b.status==="pending")?`<div class="act"><button class="yes" data-a="approved" data-id="${b.id}">✔ موافقة</button><button class="no" data-a="rejected" data-id="${b.id}">✖ رفض</button></div>`:"";
-    const eb=(isMgr()&&b.editedBy&&!b.editSeen)?`<div class="msg er" style="background:#fff3cd;color:#7a5b00"><b>🔔 معدّل بواسطة ${esc(b.editedBy)} ${tfmt(b.editedAt)}</b>${((b.editLog||[]).slice(-1)[0]||{ch:[]}).ch.map(c=>`<div class="mu">• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}<div class="act"><button style="background:#7a5b00" data-a="seen" data-id="${b.id}">✔ تم الاطلاع</button></div></div>`:"";
-    const hist=(isMgr()&&(b.editLog||[]).length)?`<details class="mu"><summary>سجل التعديلات (${fmt(b.editLog.length)})</summary>${b.editLog.slice().reverse().map(l=>`<div style="margin:4px 0"><b>${esc(l.by)}</b> ${tfmt(l.at)}${l.ch.map(c=>`<div>• ${esc(c.f)}: ${esc(c.o)} ← ${esc(c.n)}</div>`).join("")}</div>`).join("")}</details>`:"";
+    const eb=(isMgr()&&b.editedBy&&!b.editSeen)?`<div class="msg er" style="background:#fff3cd;color:#7a5b00"><b>🔔 معدّل بواسطة ${esc(b.editedBy)} ${tfmt(b.editedAt)}</b>${((b.editLog||[]).slice(-1)[0]||{ch:[]}).ch.map(c=>`<div class="mu">• ${esc(c.f)}: ${NV(esc(c.o))} ← ${NV(esc(c.n))}</div>`).join("")}<div class="act"><button style="background:#7a5b00" data-a="seen" data-id="${b.id}">✔ تم الاطلاع</button></div></div>`:"";
+    const hist=(isMgr()&&(b.editLog||[]).length)?`<details class="mu"><summary>سجل التعديلات (${NH(b.editLog.length)})</summary>${b.editLog.slice().reverse().map(l=>`<div style="margin:4px 0"><b>${esc(l.by)}</b> ${tfmt(l.at)}${l.ch.map(c=>`<div>• ${esc(c.f)}: ${NV(esc(c.o))} ← ${NV(esc(c.n))}</div>`).join("")}</div>`).join("")}</details>`:"";
     const sact=(!isMgr()&&(b.status==="pending"||b.status==="approved"))?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button></div>`:"";
     const mact=isMgr()?`<div class="act"><button class="yes" style="background:#2b6cb0" data-a="edit" data-id="${b.id}">✎ تعديل</button><button class="no" data-a="delete" data-id="${b.id}">🗑 حذف</button></div><div class="act"><button style="background:#555" data-a="xpdf" data-id="${b.id}">📤 إرسال</button><button style="background:#6b1d3f" data-a="print" data-id="${b.id}">🖨 طباعة</button><button style="background:#1f7a4d" data-a="xxl" data-id="${b.id}">📊 Excel</button></div>`:"";
     const others=cmap[b.id]||[];
     const syncB=b.__pw?'<span class="badge b-sync">⏳ مستني المزامنة</span>':"";
     const confB=others.length?'<span class="badge b-conf">⚠ تعارض</span>':"";
-    const cbox=others.length?`<div class="msg er"><b>⚠ تعارض:</b> ${esc(b.hall)} في ${esc(b.date)} متسجلة كمان${others.map(o=>" لـ "+esc(o.client)+" (سجّله "+esc(o.by)+")").join(" و")}.<div class="act">${isMgr()?`<button class="yes" data-a="fixkeep" data-id="${b.id}">✔ اعتماد ده وإلغاء التاني</button><button class="no" data-a="fixdrop" data-id="${b.id}">✖ إلغاء ده</button>`:""}</div></div>`:"";
+    const cbox=others.length?`<div class="msg er"><b>⚠ تعارض:</b> ${esc(b.hall)} في <span class="num">${esc(b.date)}</span> متسجلة كمان${others.map(o=>" لـ "+esc(o.client)+" (سجّله "+esc(o.by)+")").join(" و")}.<div class="act">${isMgr()?`<button class="yes" data-a="fixkeep" data-id="${b.id}">✔ اعتماد ده وإلغاء التاني</button><button class="no" data-a="fixdrop" data-id="${b.id}">✖ إلغاء ده</button>`:""}</div></div>`:"";
     return `<div class="card"><div class="row"><span class="hall">${esc(b.hall)}</span><span class="badge b-${b.status}">${ST[b.status]}</span></div>
 <div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">${syncB}${confB}</div>
-<div class="mu">📆 ${esc(b.date)} — ${esc(b.client)} — ${esc(b.phone)}</div>
+<div class="mu">📆 <span class="num">${esc(b.date)}</span> — ${esc(b.client)} — <span class="num">${esc(b.phone)}</span></div>
 ${(b.groom||b.bride)?`<div class="mu">🤵 ${esc(b.groom||"-")} | 👰 ${esc(b.bride||"-")}</div>`:""}
 <div class="mu">${esc(b.details||"")} | ${esc(b.buffet)}</div>
 ${b.reqs?`<div class="mu">الطلبات: ${esc(b.reqs)}</div>`:""}
-<div class="money"><div>الكلي<b>${fmt(b.total)}</b></div><div>المدفوع<b>${fmt(b.paid)}</b></div><div class="rem">الباقي<b>${fmt(b.total-b.paid)}</b></div></div>
+<div class="money"><div>الكلي<b>${NH(b.total)}</b></div><div>المدفوع<b>${NH(b.paid)}</b></div><div class="rem">الباقي<b>${NH(b.total-b.paid)}</b></div></div>
 <div class="mu">سجّله: ${esc(b.by)}</div>${cbox}${eb}${hist}${act}${sact}${b.status!=="rejected"?mact:""}</div>`;
 }
 function fillSheet(ds){
   const cmap=conflictMap();
   const list=all.filter(b=>b.status!=="deleted"&&b.date===ds).sort((a,b)=>HALLS.indexOf(a.hall)-HALLS.indexOf(b.hall));
   const dt=new Date(ds+"T00:00:00");
-  $("sttl").textContent=isNaN(dt)?ds:dt.toLocaleDateString("ar-EG",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("sttl").textContent=isNaN(dt)?ds:dlong(dt);
   $("shbody").innerHTML=(list.length?list.map(b=>cardHTML(b,cmap)).join(""):'<div class="empty">مفيش حجوزات في اليوم ده</div>')+'<button class="btn" data-a="newday" data-d="'+ds+'">＋ حجز جديد في اليوم ده</button>';
 }
 function openSheet(ds){openDay=ds;fillSheet(ds);$("sheet").hidden=false;document.body.classList.add("noscroll")}
@@ -783,9 +815,9 @@ function render(){
   const byDate={};
   rows.forEach(b=>{const k=String(b.date||"");(byDate[k]=byDate[k]||[]).push(b)});
   const mc=MONTHS.map((mn,i)=>rows.filter(b=>{const d=new Date(String(b.date||"")+"T00:00:00");return !isNaN(d)&&d.getFullYear()===calY&&d.getMonth()===i}).length);
-  $("ynow").textContent=fmt(calY);
-  $("mtitle").textContent=MONTHS[calM]+" "+fmt(calY);
-  $("mstrip").innerHTML=MONTHS.map((mn,i)=>'<button data-m="'+i+'" class="'+(i===calM?"on":"")+'">'+mn+(mc[i]?"<b>"+fmt(mc[i])+"</b>":"")+'</button>').join("");
+  $("ynow").textContent=NY(calY);
+  $("mtitle").textContent=MONTHS[calM]+" "+NY(calY);
+  $("mstrip").innerHTML=MONTHS.map((mn,i)=>'<button data-m="'+i+'" class="'+(i===calM?"on":"")+'">'+mn+(mc[i]?"<b>"+NH(mc[i])+"</b>":"")+'</button>').join("");
   const lead=(new Date(calY,calM,1).getDay()+1)%7;
   const days=new Date(calY,calM+1,0).getDate();
   const nw=new Date(),tds=dsOf(nw.getFullYear(),nw.getMonth(),nw.getDate());
@@ -797,10 +829,10 @@ function render(){
     const bl=list.map(b=>{
       const st=b.status==="approved"?"ok":b.status==="pending"?"pd":"rj";
       const cf=cmap[b.id]?" cf":"";
-      const meta=[b.guests?fmt(b.guests):"",shl(BSHORT,b.buffet)].filter(Boolean).join("·");
+      const meta=[b.guests?NH(b.guests):"",shl(BSHORT,b.buffet)].filter(Boolean).join("·");
       return '<div class="bk '+st+cf+'"><span class="bh">'+shl(HSHORT,b.hall)+'</span>'+(meta?'<span class="bm">'+meta+'</span>':'')+'</div>';
     }).join("");
-    html+='<div class="d'+(list.length?" has":"")+(ds===tds?" today":"")+'" data-d="'+ds+'"><div class="dn">'+fmt(d)+'</div>'+bl+'</div>';
+    html+='<div class="d'+(list.length?" has":"")+(ds===tds?" today":"")+'" data-d="'+ds+'"><div class="dn">'+NH(d)+'</div>'+bl+'</div>';
   }
   $("grid").innerHTML=html;
   if(openDay!==null)fillSheet(openDay);
@@ -829,7 +861,7 @@ const onAct=async e=>{
   if(a==="print"){expBooking(b,{print:true});return}
   if(a==="xxl"){window.__share=true;expCSV([b],"حجز_"+b.client+"_"+b.date);return}
   if(a==="fixdrop"){
-    if(!confirm("تلغي الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
+    if(!confirm("تلغي الحجز ده؟ ("+b.client+" - "+window.NU.iso(b.date)+")"))return;
     try{await updateDoc(doc(db,"bookings",id),{status:"rejected"})}catch(err){alert("تعذّر تنفيذ العملية.")}
     return;
   }
@@ -848,7 +880,7 @@ const onAct=async e=>{
     return;
   }
   if(a==="delete"){
-    if(!confirm("متأكد إنك عايز تحذف الحجز ده؟ ("+b.client+" - "+b.date+")"))return;
+    if(!confirm("متأكد إنك عايز تحذف الحجز ده؟ ("+b.client+" - "+window.NU.iso(b.date)+")"))return;
     try{
       await runTransaction(db,async tx=>{
         const slot=doc(db,"slots",slotId(b.hall,b.date));
@@ -935,19 +967,19 @@ function xlist(){
   const f=$("xfrom").value,t=$("xto").value,st=$("xst").value;
   return all.filter(b=>b.status!=="deleted"&&b.status!=="rejected"&&(st==="all"||b.status===st)&&(!f||b.date>=f)&&(!t||b.date<=t)).sort((a,b)=>a.date<b.date?-1:1);
 }
-function xcount(){$("xcount").textContent="عدد الحجوزات في الفترة: "+fmt(xlist().length)}
+function xcount(){$("xcount").textContent="عدد الحجوزات في الفترة: "+N(xlist().length)}
 ["xfrom","xto","xst"].forEach(i=>$(i).onchange=xcount);
 function xname(){return "حجوزات_"+($("xfrom").value||"البداية")+"_"+($("xto").value||"النهاية")}
 $("xxl").onclick=()=>{const l=xlist();if(!l.length){alert("مفيش حجوزات في الفترة دي.");return}window.__share=true;expCSV(l,xname())};
 $("xpdf").onclick=()=>{const l=xlist();if(!l.length){alert("مفيش حجوزات في الفترة دي.");return}
-  expReport(l,"تقرير الحجوزات","الفترة: "+($("xfrom").value||"من البداية")+" إلى "+($("xto").value||"للنهاية"))};
+  expReport(l,"تقرير الحجوزات","الفترة: "+window.NU.iso($("xfrom").value||"من البداية")+" إلى "+window.NU.iso($("xto").value||"للنهاية"))};
 let editId=null;
 const taken=(h,d)=>all.some(b=>b.id!==editId&&b.hall===h&&b.date===d&&b.status!=="rejected"&&b.status!=="deleted");
 function checkAvail(){
   const h=$("hall").value,d=$("date").value;
   $("avail").innerHTML=!d?"":taken(h,d)?'<div class="msg er">⛔ القاعة دي محجوزة في اليوم ده</div>':'<div class="msg ok">✔ القاعة متاحة في اليوم ده</div>';
 }
-const calc=()=>$("rem").textContent=fmt((+$("total").value||0)-(+$("paid").value||0));
+const calc=()=>$("rem").textContent=N((+$("total").value||0)-(+$("paid").value||0));
 
 /* ===== الحساب التلقائي ===== */
 let manual=false;
@@ -960,7 +992,7 @@ function auto(){
   const i=pin(),r=window.priceCalc(i),g=+i.g||0;
   $("gwarn").innerHTML=r.warn.map(m=>'<div class="msg er">⚠ '+m+' (تنبيه بس، تقدر تكمل)</div>').join("");
   $("bd").innerHTML=!g?'<small>اكتب عدد الضيوف عشان يتحسب السعر، أو اكتب السعر بإيدك.</small>':
-    r.lines.map(x=>'<div><span>'+esc(x.l)+(x.q?' <small>('+fmt(x.q)+' × '+fmt(x.u)+')</small>':'')+'</span><b>'+fmt(x.a)+'</b></div>').join("")+'<div class="t"><span>الإجمالي التلقائي</span><b>'+fmt(r.total)+'</b></div>'+(r.ins>0&&!r.insIn?'<div><span>تأمين <small>(منفصل، مش داخل الإجمالي ولا الباقي)</small></span><b>'+fmt(r.ins)+'</b></div>':'')+(i.member?'<div><small>خصم العضوية متفعّل (كارنيه '+esc(i.member)+')</small></div>':'');
+    r.lines.map(x=>'<div><span>'+esc(x.l)+(x.q?' <small>('+NH(x.q)+' × '+NH(x.u)+')</small>':'')+'</span><b>'+NH(x.a)+'</b></div>').join("")+'<div class="t"><span>الإجمالي التلقائي</span><b>'+NH(r.total)+'</b></div>'+(r.ins>0&&!r.insIn?'<div><span>تأمين <small>(منفصل، مش داخل الإجمالي ولا الباقي)</small></span><b>'+NH(r.ins)+'</b></div>':'')+(i.member?'<div><small>خصم العضوية متفعّل (كارنيه '+esc(i.member)+')</small></div>':'');
   if(!manual&&g){$("total").value=r.total}
   $("recalc").hidden=!manual||!g;
   calc();
